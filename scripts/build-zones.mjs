@@ -29,6 +29,19 @@ export function inside(rings, [x, y]) {
   }
   return hit;
 }
+// 시·군·구 경로의 고리들을 GeoJSON MultiPolygon으로 묶는다. 다른 고리 안에 홀수 번 들어 있는 고리는 구멍(시 안의 다른 시·군 등)으로,
+// 가장 안쪽의 바깥 고리에 붙인다. flip: y를 뒤집어(지도 좌표는 아래로 갈수록 커진다) 일반 평면 좌표의 감김 방향을 지킨다.
+export function polygonOf(rings, flip = true) {
+  const f = r => r.map(([x, y]) => [x, flip ? -y : y]), depth = rings.map((r, i) => rings.filter((o, j) => j !== i && inside([o], r[0])).length);
+  const polys = [];
+  rings.forEach((r, i) => { if (depth[i] % 2 === 0) polys.push({ i, coords: [f(r).concat([f(r)[0]])] }); });
+  rings.forEach((r, i) => {
+    if (depth[i] % 2 === 0) return;
+    const owner = polys.filter(p => inside([rings[p.i]], r[0])).sort((a, b) => depth[b.i] - depth[a.i])[0];
+    if (owner) owner.coords.push(f(r).concat([f(r)[0]]));
+  });
+  return { type: 'MultiPolygon', coordinates: polys.map(p => p.coords) };
+}
 // 구역 안쪽 점이 들어 있는 시·군·구를 찾는다. 시군구 코드로 맞추지 않는 까닭: 구 개편(인천·화성 등)으로 원본의 코드·이름이
 // NEIS 주소의 시·군·구와 어긋나도 지도 경계(build-geo)와는 늘 맞게 하려는 것이다. 어디에도 안 들면(경계에 걸친 구역) 이름표 자리가 가장 가까운 시·군·구.
 // 돌려주는 값: {name, dist} — 안에 들면 dist 0.
@@ -97,10 +110,26 @@ async function main() {
     if (!byOffice.has(best.office)) byOffice.set(best.office, []);
     byOffice.get(best.office).push({ district: best.name, n: zoneName(p.HAKGUDO_NM), g: p.HAKGUDO_GB === '1' ? 1 : 0, geometry: f.geometry });
   }
+  // 경계 맞추기: 통학구역(교육시설안전원)과 시·군·구 경계(통계청 행정동)는 원본이 달라 바깥선이 수십~수백 m 어긋난다.
+  // 지도 좌표로 옮긴 뒤 구역마다 자기 시·군·구 경계로 잘라(mapshaper -clip) 바깥선이 지도 경계와 겹치게 한다. 잘려서 사라진 구역은 원래 모양을 쓴다.
   let total = 0;
   for (const [office, list] of [...byOffice].sort()) {
-    const { xy } = await shapeOf(office), zones = {};
-    for (const z of list) { const d = pathOf(z.geometry, xy); if (d) (zones[z.district] ??= []).push({ n: z.n, g: z.g, d }); }
+    const { xy, districts } = await shapeOf(office), zones = {}, dir = join(tmpdir(), 'school-clip-' + process.pid + '-' + office);
+    await mkdir(dir, { recursive: true });
+    const flipXY = pt => { const [x, y] = xy(pt); return [x, -y]; }, mapGeom = g => g && { type: g.type, coordinates: g.type === 'Polygon' ? g.coordinates.map(r => r.map(flipXY)) : g.coordinates.map(p => p.map(r => r.map(flipXY))) };
+    await writeFile(join(dir, 'z.json'), JSON.stringify({ type: 'FeatureCollection', features: list.map((z, i) => ({ type: 'Feature', properties: { i, district: z.district }, geometry: mapGeom(z.geometry) })) }));
+    await writeFile(join(dir, 'd.json'), JSON.stringify({ type: 'FeatureCollection', features: districts.map(d => ({ type: 'Feature', properties: { name: d.name }, geometry: polygonOf(d.rings) })) }));
+    const names = [...new Set(list.map(z => z.district))], cmd = ['--yes', 'mapshaper@0.7.61', '-i', join(dir, 'z.json'), 'name=z', '-i', join(dir, 'd.json'), 'name=d'];
+    names.forEach((name, k) => cmd.push('-filter', `district==${JSON.stringify(name)}`, 'target=z', '+', 'name=z' + k, '-filter', `name==${JSON.stringify(name)}`, 'target=d', '+', 'name=d' + k, '-clip', 'd' + k, 'target=z' + k));
+    cmd.push('-merge-layers', 'target=' + names.map((_, k) => 'z' + k).join(','), 'force', 'name=out', '-o', 'target=out', join(dir, 'out.json'), 'format=geojson', 'precision=0.01');
+    const clip = spawnSync('npx', cmd, { stdio: ['ignore', 'ignore', 'inherit'] });
+    if (clip.status !== 0) process.exit(clip.status || 1);
+    const clipped = new Map(JSON.parse(await readFile(join(dir, 'out.json'), 'utf8')).features.filter(f => f.geometry).map(f => [f.properties.i, f.geometry]));
+    await rm(dir, { recursive: true, force: true });
+    const unflip = ([x, y]) => [x, -y];
+    list.forEach((z, i) => { const g = clipped.get(i), d = g ? pathOf(g, unflip) : pathOf(z.geometry, xy); if (d) (zones[z.district] ??= []).push({ n: z.n, g: z.g, d }); });
+    const lost = list.length - clipped.size;
+    if (lost) console.warn(`${office}: 시·군·구 경계 밖에만 있어 자르지 못한 구역 ${lost}개는 원래 모양으로 둡니다.`);
     // 통학구역을 먼저, 그 위에 공동통학구역을 그리도록 정렬한다(이름순).
     for (const l of Object.values(zones)) l.sort((a, b) => a.g - b.g || a.n.localeCompare(b.n, 'ko'));
     const body = JSON.stringify({ source: '한국교육시설안전원 초등학교통학구역', base, zones: Object.fromEntries(Object.entries(zones).sort()) });

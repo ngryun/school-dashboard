@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {officesBySido, zoneName, projector, pathOf, ringsOf, inside, districtAt} from './build-zones.mjs';
+import {officesBySido, zoneName, projector, pathOf, ringsOf, inside, districtAt, polygonOf} from './build-zones.mjs';
 
 test('학구 이름에서 적용 시기 설명을 떼고 통합특별시는 두 교육청으로 나눈다',()=>{
  assert.equal(zoneName('거진초통학구역'),'거진초통학구역');
@@ -29,4 +29,12 @@ test('구역 안쪽 점이 드는 시·군·구를 찾고, 어디에도 안 들�
  assert.equal(inside(districts[0].rings,[5,5]),false);// 구멍 안
  assert.deepEqual(districtAt(districts,[22,3]),{name:'나시',dist:0});
  const near=districtAt(districts,[16,5]);assert.equal(near.name,'나시');assert.equal(near.dist,9);
+});
+
+test('시·군·구 경로를 구멍과 떨어진 섬을 가린 MultiPolygon으로 묶는다(자르기용, y 뒤집기)',()=>{
+ const g=polygonOf(ringsOf('M0,0L10,0L10,10L0,10ZM4,4L6,4L6,6L4,6ZM20,0L22,0L22,2Z'));
+ assert.equal(g.type,'MultiPolygon');assert.equal(g.coordinates.length,2);
+ assert.equal(g.coordinates[0].length,2);// 바깥 고리 + 구멍
+ assert.deepEqual(g.coordinates[0][0][1],[10,-0]);
+ assert.equal(g.coordinates[1].length,1);
 });
