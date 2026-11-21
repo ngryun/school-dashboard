@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {officesBySido, zoneName, projector, pathOf, ringsOf, inside, districtAt, polygonOf} from './build-zones.mjs';
+import {officesBySido, zoneName, projector, pathOf, ringsOf, inside, districtAt, polygonOf, linePathOf} from './build-zones.mjs';
 
 test('학구 이름에서 적용 시기 설명을 떼고 통합특별시는 두 교육청으로 나눈다',()=>{
  assert.equal(zoneName('거진초통학구역'),'거진초통학구역');
@@ -37,4 +37,10 @@ test('시·군·구 경로를 구멍과 떨어진 섬을 가린 MultiPolygon으�
  assert.equal(g.coordinates[0].length,2);// 바깥 고리 + 구멍
  assert.deepEqual(g.coordinates[0][0][1],[10,-0]);
  assert.equal(g.coordinates[1].length,1);
+});
+
+test('안쪽 경계선(y 뒤집힌 선)을 닫지 않는 경로로 바꾼다',()=>{
+ assert.equal(linePathOf({type:'LineString',coordinates:[[1,-2],[3,-4]]}),'M1.0,2.0L3.0,4.0');
+ assert.equal(linePathOf({type:'MultiLineString',coordinates:[[[0,0],[1,-1]],[[5,-5]]]}),'M0.0,0.0L1.0,1.0');
+ assert.equal(linePathOf(null),'');
 });

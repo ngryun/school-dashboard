@@ -627,7 +627,8 @@ function schoolMap(){
  const towns=focus?townsFor(state.loadedOffice)?.towns?.[focus]||[]:[],townMarks=towns.length?`<g class="map-towns">${towns.map(t=>`<path class="map-town" d="${t.d}"/>`).join('')}</g>`:'';
  // 초등학교 통학구역(스위치를 켰을 때): 읍·면 경계 위, 학교 점 아래. 통학구역은 초등학교 색 실선, 공동통학구역은 옅게 칠한 점선으로 그 위에 겹친다.
  const zoneData=focus&&state.mapZones&&!state.demo?zonesFor(state.loadedOffice):null,zones=zoneData?.zones?.[focus]||[],zoneShared=zones.filter(z=>z.g).length;
- const zoneMarks=zones.length?`<g class="map-zones">${zones.map((z,i)=>`<path class="map-zone${z.g?' is-shared':''}" d="${z.d}" data-map-zone="${i}"/>`).join('')}</g>`:'';
+ // 구역 면은 칠·마우스용(선 없음)이고, 선은 통학구역끼리 맞닿은 안쪽 경계만 긋는다(바깥 테두리는 시·군·구 경계 한 줄로 둔다).
+ const zoneLines=zoneData?.lines?.[focus]||'',zoneMarks=zones.length?`<g class="map-zones">${zones.map((z,i)=>`<path class="map-zone${z.g?' is-shared':''}" d="${z.d}" data-map-zone="${i}"/>`).join('')}${zoneLines?`<path class="map-zone-lines" d="${zoneLines}"/>`:''}</g>`:'';
  const outline=focus?`<path class="map-focus" d="${shape.districts.find(d=>d.name===focus).d}"/>`:'';
  const insets=(shape.boxes||[]).map(b=>`<g class="map-inset"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${f(6*u)}"/><text x="${f(b.x+b.w/2)}" y="${f(b.y+b.h+12*u)}" font-size="${f(10.5*u)}">위치 옮김</text></g>`).join('');
  const maxS=Math.max(1,...state.allSchools.map(s=>studentsOf(s)||0));let missing=0;const dots=[];
@@ -646,7 +647,7 @@ function schoolMap(){
  const ramp=scale&&!focus?`<div class="map-legend-block"><p class="sub-head">${mLabel}<small>${mUnit} · 시·군·구</small></p><ul class="map-ramp">${scale.groups.map(g=>`<li><span class="map-swatch q${g.step}"></span>${range(g)}</li>`).join('')}</ul></div>`:'';
  const refs=[30,100,300,1000,2000].filter(n=>n<=maxS).slice(-3),sizes=`<div class="map-legend-block"><p class="sub-head">점 크기<small>학생 수</small></p><ul class="map-sizes">${refs.map(n=>{const r=dotPx(n,maxS);return `<li><svg width="${Math.ceil(r*2+2)}" height="${Math.ceil(r*2+2)}" aria-hidden="true"><circle cx="${f(r+1)}" cy="${f(r+1)}" r="${f(r)}"/></svg>${fmt(n)}명</li>`;}).join('')}</ul></div>`;
  const zoneLegend=zones.length?`<div class="map-legend-block"><p class="sub-head">초등학교 통학구역<small>${esc(zoneBase(zoneData.base))} 기준</small></p><ul class="map-ramp"><li><span class="map-swatch zone"></span>통학구역 ${fmt(zones.length-zoneShared)}곳</li>${zoneShared?`<li><span class="map-swatch zone-shared"></span>공동통학구역 ${fmt(zoneShared)}곳</li>`:''}</ul></div>`:'';
- const zoneNote=!zoneData?'':zones.length?` 초록 선은 초등학교 통학구역, 옅게 칠한 곳은 둘 이상의 학교 가운데 고를 수 있는 공동통학구역입니다(${esc(zoneSource(zoneData))}). 구역에 마우스를 올리면 이름이 보입니다.`:zoneData.failed?' 통학구역 자료를 불러오지 못했습니다.':' 이 지역의 통학구역 자료가 없습니다.';
+ const zoneNote=!zoneData?'':zones.length?` 초록 선은 초등학교 통학구역 사이의 경계, 옅게 칠한 곳은 둘 이상의 학교 가운데 고를 수 있는 공동통학구역입니다(${esc(zoneSource(zoneData))}). 구역에 마우스를 올리면 이름이 보입니다.`:zoneData.failed?' 통학구역 자료를 불러오지 못했습니다.':' 이 지역의 통학구역 자료가 없습니다.';
  const ver=/^\d{8}$/.test(shape.version||'')?`${shape.version.slice(0,4)}.${+shape.version.slice(4,6)}.${+shape.version.slice(6,8)}`:'';
  const pending=alrimiAllBusy?'학교알리미 공시를 맞추는 중이라 일부 학교가 아직 보이지 않습니다. · ':'';
  const shownN=focus?dots.filter(d=>districtOf(d.s)===focus).length:dots.length;
