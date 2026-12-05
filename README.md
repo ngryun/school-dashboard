@@ -9,7 +9,7 @@
 Node.js 22 이상에서 실행합니다. 외부 npm 패키지 설치가 필요 없습니다.
 
 ```sh
-cd '/Volumes/Transcend/EducationSpecialist /school-dashboard'
+cd '/Volumes/Transcend/EducationSpecialist/school-dashboard'
 npm start
 ```
 
