@@ -330,7 +330,7 @@ function schoolBarsCard(items,span){
  if(!ranked.length)return '';
  const top=ranked.slice(0,20),rest=ranked.slice(20);
  const rows=top.map(s=>({label:s.SCHUL_NM,value:studentsOf(s),cls:color(s.SCHUL_KND_SC_NM),hint:s.SCHUL_KND_SC_NM}));
- return chartCard({title:'학교별 학생 수',caption:(state.loadedDistrict||'전체 지역')+' · 학교알리미 공시',body:kindLegendFor(ranked.map(s=>color(s.SCHUL_KND_SC_NM)))+barChart({rows,unit:'명',cols:rows.length>8?2:1}),note:rest.length?`학생 수 상위 ${top.length}개교입니다. 나머지 ${fmt(rest.length)}개교(학생 ${fmt(rest.reduce((x,s)=>x+studentsOf(s),0))}명)는 학교별 현황에서 확인하세요.`:'',span});
+ return chartCard({title:'학교별 학생 수',caption:(state.loadedDistrict||'전체 지역')+' · 학교알리미 공시',body:kindLegendFor(ranked.map(s=>color(s.SCHUL_KND_SC_NM)))+barChart({rows,unit:'명',cols:rows.length>8?2:1}),note:rest.length?`학생 수 상위 ${top.length}개교입니다. 나머지 ${fmt(rest.length)}개교(학생 ${fmt(rest.reduce((x,s)=>x+studentsOf(s),0))}명)는 <button type="button" class="link-button" data-view="schools">학교별 현황</button>에서 확인하세요.`:'',span});
 }
 function topCard(items,span=6){
  const ranked=items.filter(s=>studentsOf(s)!=null).sort((a,b)=>studentsOf(b)-studentsOf(a));
@@ -344,7 +344,7 @@ function smallCard(items,span){
  const lim=smallLimit(),list=items.filter(s=>s.SCHUL_KND_SC_NM!=='특수학교'&&studentsOf(s)!=null&&studentsOf(s)<=lim).sort((a,b)=>studentsOf(a)-studentsOf(b)||a.SCHUL_NM.localeCompare(b.SCHUL_NM,'ko'));
  const shown=list.slice(0,8),where=s=>state.loadedDistrict?townOf(s):districtOf(s);
  const body=list.length?`<ul class="rank-list${span===12?' wide':''}">${shown.map(s=>`<li><button type="button" class="text-button" data-school="${esc(s.SD_SCHUL_CODE)}"><span class="swatch ${color(s.SCHUL_KND_SC_NM)}"></span><span>${esc(s.SCHUL_NM)}</span></button><span class="rank-meta">${esc(where(s))}</span><b>${fmt(studentsOf(s))}<small>명</small></b></li>`).join('')}</ul>`:chartEmpty(`학생 ${lim}명 이하인 초·중·고가 없습니다.`,'school');
- return chartCard({title:'소규모 학교',caption:`학생 ${lim}명 이하 · ${fmt(list.length)}개교`,body,note:list.length>shown.length?`학생 수가 적은 ${shown.length}개교입니다. 나머지 ${fmt(list.length-shown.length)}개교는 학교별 현황 표에서 확인하세요.`:'',span});
+ return chartCard({title:'소규모 학교',caption:`학생 ${lim}명 이하 · ${fmt(list.length)}개교`,body,note:list.length>shown.length?`학생 수가 적은 ${shown.length}개교입니다. 나머지 ${fmt(list.length-shown.length)}개교는 <button type="button" class="link-button" data-view="schools">학교별 현황</button>에서 확인하세요.`:'',span});
 }
 // 학생이 많이 줄어든 학교: 공시 이력의 가장 이른 연도 대비 감소율 순. 아주 작은 학교는 한두 명에도 비율이 크게 흔들려 기준 연도 20명 이상만 순위에 넣는다.
 function changeCard(items){
@@ -425,10 +425,10 @@ function schoolBoard(items){
  const more=items.length-limit;
  return `<div class="board">${prompt}${groups}${more>0?`<div class="board-more"><button type="button" class="button" data-more-schools>${fmt(more)}개교 더 보기</button></div>`:''}</div>`;
 }
-// --- 시도교육청 현황: 공시 스냅숏 요약(alrimi/summary.json, scripts/alrimi-summary.mjs)으로 17개 시도교육청을 한 화면에서 비교한다.
+// --- 시도 비교: 공시 스냅숏 요약(alrimi/summary.json, scripts/alrimi-summary.mjs)으로 17개 시도교육청을 한 화면에서 비교한다.
 const officeShort={B10:'서울',C10:'부산',D10:'대구',E10:'인천',F10:'광주',G10:'대전',H10:'울산',I10:'세종',J10:'경기',K10:'강원',M10:'충북',N10:'충남',P10:'전북',Q10:'전남',R10:'경북',S10:'경남',T10:'제주'};
 let officeSummary=null,summaryPromise=null,summaryError='';
-function loadSummary(){return summaryPromise??=Promise.all([fetch('alrimi/summary.json').then(r=>{if(!r.ok)throw new Error('summary');return r.json();}),regionsData()]).then(([summary,regions])=>{officeSummary=officeRows(summary,regions);render();}).catch(()=>{summaryPromise=null;summaryError='시도교육청 현황 자료(학교알리미 공시 요약)를 불러오지 못했습니다. 새로고침해 보세요.';render();});}
+function loadSummary(){return summaryPromise??=Promise.all([fetch('alrimi/summary.json').then(r=>{if(!r.ok)throw new Error('summary');return r.json();}),regionsData()]).then(([summary,regions])=>{officeSummary=officeRows(summary,regions);render();}).catch(()=>{summaryPromise=null;summaryError='시도 비교 자료(학교알리미 공시 요약)를 불러오지 못했습니다. 브라우저에서 새로고침해 보세요.';render();});}
 function officeRows(summary,regions){
  // 학생 증감은 공시 이력의 첫 연도와 마지막 연도 합계(그해 학생이 있던 학교 전부)를 견준다. 순전입은 전입 − 전출 합계.
  const span=summary.historyYears||[],y0=span[0],y1=span.at(-1),hasSpan=!!y0&&y0!==y1;
@@ -448,7 +448,7 @@ const cohortCell=(r,max)=>meter(r.cohort,{max,ref:1})+(r.cohort!=null?`<small>${
 // 초1÷초6·입학 예정 눈금: 기본 150%, 자료의 최댓값이 더 크면 0.5 단위로 올린다(모든 행이 같은 눈금).
 const entryScale=(rows,key='entry')=>Math.max(1.5,Math.ceil(Math.max(0,...rows.map(r=>r[key]||0))*2)/2);
 function officesView(){
- if(!officeSummary)return summaryError?`<div class="empty">${icon('layers')}<strong>자료를 불러오지 못했습니다</strong><p>${esc(summaryError)}</p></div>`:`<div class="empty">${icon('layers')}<p>시도교육청 현황을 불러오는 중…</p></div>`;
+ if(!officeSummary)return summaryError?`<div class="empty">${icon('layers')}<strong>자료를 불러오지 못했습니다</strong><p>${esc(summaryError)}</p></div>`:`<div class="empty">${icon('layers')}<p>시도 비교 자료를 불러오는 중…</p></div>`;
  const {years,fetched,smallSchool}=officeSummary,basis=(years.join('·')||'학교알리미')+' 공시';
  const from=officeFrom(),withCohort=(r,ages)=>{const co=cohortOf(ages,from);return {...r,co:co.series,cohort:co.ratio};};
  const rows=officeSummary.rows.map(r=>withCohort(r,cohortData?.byOffice[r.code]?.total)),nation=withCohort(officeSummary.nation,cohortData?.nation);
@@ -464,7 +464,7 @@ function officesView(){
  const cells=r=>`<td class="num">${fmt(r.schools)}</td><td class="num">${fmt(r.students)}</td><td class="num">${r.perClass==null?'—':r.perClass.toFixed(1)}</td><td class="num">${r.perTeacher==null?'—':r.perTeacher.toFixed(1)}</td><td class="num">${meter(r.smallRate)}</td><td class="num">${meter(r.entry,{max:entryMax,ref:1})}</td><td class="num">${cohortCell(r,cohortMax)}</td><td class="num">${signedPct(r.change)}${r.change!=null?`<small>${signed(r.nowT-r.then)}명</small>`:''}</td><td class="num">${signed(r.net)}${r.net!=null?`<small>전입 ${fmt(r.moveIn)} · 전출 ${fmt(r.moveOut)}</small>`:''}</td>`;
  // 시도 이름 자체가 '학교별 현황'으로 가는 링크라 별도의 '학교 보기' 열은 두지 않는다.
  const table=`<div class="table-wrap"><table class="office-table"><thead><tr>${sortHeads(officeCols,key,'office-sort',smallSchool).join('')}</tr></thead><tbody>${sorted.map(r=>`<tr class="${r.code===state.loadedOffice&&!state.demo?'is-current':''}"><td><button type="button" class="text-button" data-office="${r.code}" title="${esc(r.full)} 학교별 현황 보기"><b>${esc(r.name)}</b>${icon('next')}</button><small>${esc(r.full)}</small></td>${cells(r)}</tr>`).join('')}</tbody><tfoot><tr><td><b>전국</b><small>${fmt(rows.length)}개 시도교육청</small></td>${cells(nation)}</tr></tfoot></table></div>`;
- const compare=chartCard({title:'시도교육청 비교',caption:`${rows.length}개 시도교육청 · 시도 이름을 누르면 학교별 현황`,body:table,note:`<dl class="defs"><dt>학교 수</dt><dd>학생이 있는 공시 학교(분교·방송통신중 포함)</dd><dt>학급당·교사 1인당</dt><dd>시도 합계 학생 수를 학급·교사 수로 나눈 값</dd><dt>소규모 학교</dt><dd>학생 ${smallSchool}명 이하 초·중·고 비율(특수학교 제외). 교육부 적정규모학교 권고기준(지역별 60~300명)과 다른 단순 기준입니다.</dd><dt>초1 ÷ 초6</dt><dd>초등 1학년 학생 수 ÷ 6학년 학생 수. 100% 미만이면 입학생이 줄고 있다는 뜻이며 막대의 세로선이 100%입니다.</dd>${cohortDef(from)}<dt>학생 증감</dt><dd>${esc(officeSummary.span||"공시 이력")} 공시의 학생 수를 견준 증감률. 그 사이 폐교·통합된 학교의 예전 학생 수도 기준 연도에 넣습니다.</dd><dt>순전입</dt><dd>전입 학생 수 − 전출 학생 수(학교알리미 전·출입 공시, 직전 학년도 기준). 같은 범위 안에서 옮긴 학생은 서로 지워집니다.</dd><dt>출처</dt><dd>학교알리미 ${esc(basis)}(${esc(fetched)} 수집)${cohortData?' · 행정안전부 주민등록 인구통계':''}</dd></dl>`,wide:true});
+ const compare=chartCard({title:'시도교육청 비교표',caption:`${rows.length}개 시도교육청 · 시도 이름을 누르면 학교별 현황`,body:table,note:`<dl class="defs"><dt>학교 수</dt><dd>학생이 있는 공시 학교(분교·방송통신중 포함)</dd><dt>학급당·교사 1인당</dt><dd>시도 합계 학생 수를 학급·교사 수로 나눈 값</dd><dt>소규모 학교</dt><dd>학생 ${smallSchool}명 이하 초·중·고 비율(특수학교 제외). 교육부 적정규모학교 권고기준(지역별 60~300명)과 다른 단순 기준입니다.</dd><dt>초1 ÷ 초6</dt><dd>초등 1학년 학생 수 ÷ 6학년 학생 수. 100% 미만이면 입학생이 줄고 있다는 뜻이며 막대의 세로선이 100%입니다.</dd>${cohortDef(from)}<dt>학생 증감</dt><dd>${esc(officeSummary.span||"공시 이력")} 공시의 학생 수를 견준 증감률. 그 사이 폐교·통합된 학교의 예전 학생 수도 기준 연도에 넣습니다.</dd><dt>순전입</dt><dd>전입 학생 수 − 전출 학생 수(학교알리미 전·출입 공시, 직전 학년도 기준). 같은 범위 안에서 옮긴 학생은 서로 지워집니다.</dd><dt>출처</dt><dd>학교알리미 ${esc(basis)}(${esc(fetched)} 수집)${cohortData?' · 행정안전부 주민등록 인구통계':''}</dd></dl>`,wide:true});
  return `<section class="kpis card even" aria-label="전국 지표">${tiles}</section><div class="overview">${chart}${compare}</div>`;
 }
 // --- 지역 비교: 불러온 교육청 안의 시·군·구를 학교알리미 공시(스냅숏)로 나란히 비교한다. NEIS 일정 호출이 없다.
@@ -653,17 +653,17 @@ function schoolMap(){
  const shownN=focus?dots.filter(d=>districtOf(d.s)===focus).length:dots.length;
  const note=`${pending}<b>${fmt(shownN)}</b>개교 표시${missing&&!alrimiAllBusy?` · 위치 미확인 ${fmt(missing)}개교(공시 자료와 이어지지 않았거나 좌표 없음)`:''}. 점을 누르면 학교 정보, 시·군·구를 누르면 그 지역으로 확대합니다. 지도 안에서는 +/− 버튼이나 ⌘(Ctrl)+스크롤·핀치로 확대하고 끌어서 옮깁니다. 경계는 통계청 행정동 경계${ver?`(${ver} 기준)`:''}를 시·군·구로 합쳤고, 위치는 학교알리미 학교기본정보 좌표입니다.${state.mapRelief?' '+reliefSource+'.':''}${zoneNote}`;
  mapExportInfo={title:(focus?sidoNameOf(state.loadedOffice)+' '+focus:sidoNameOf(state.loadedOffice))+' 학교 지도',sub:`${fmt(shownN)}개교${scale&&!focus?' · 시·군·구 색: '+mLabel:''} · 점 크기: 학생 수`,source:`위치: 학교알리미 학교기본정보 좌표 · 학생 수: 학교알리미 공시 · 경계: 통계청 행정동 경계${ver?`(${ver} 기준)`:''}를 시·군·구로 합침${state.mapRelief?' · '+reliefSource:''}${zones.length?' · '+zoneSource(zoneData):''} · 학교모아 ${ymd(now).replace(/^(\d{4})(\d\d)(\d\d)$/,(m,y,mo,d)=>`${y}.${+mo}.${+d}`)} 저장`,file:`${state.demo?'데모_':''}${sidoNameOf(state.loadedOffice)}${focus?'_'+focus:''}_학교지도_${ymd(now)}`};
- const mapCard=chartCard({title:focus?focus+' 학교 지도':'학교 지도',caption:`${fmt(shownN)}개교 · 학교알리미 공시`,body:toolbar+svg+`<div class="map-legend">${ramp}${sizes}${zoneLegend}</div>`,note,span:12});
+ const mapCard=chartCard({title:(focus||'전체 지역')+' 지도',caption:`${fmt(shownN)}개교 · 학교알리미 공시`,body:toolbar+svg+`<div class="map-legend">${ramp}${sizes}${zoneLegend}</div>`,note,span:12});
  return `<div class="overview">${mapCard}${focus?mapFocusCard(byName.get(focus)):mapRankCard(rows,metric,scale)}</div>`;
 }
-// 오른쪽 카드(전체 지역): 고른 지표 순서의 시·군·구 목록. 지도에 칠한 단계 색을 같이 보여 지도와 목록을 잇는다.
+// 지도 아래 카드(전체 지역): 고른 지표 순서의 시·군·구 목록. 지도에 칠한 단계 색을 같이 보여 지도와 목록을 잇는다.
 function mapRankCard(rows,metric,scale){
  const key=metric==='none'?'students':metric,[label,val,num,unit]=mapMetrics[key],ranked=rows.filter(r=>mapData.boxes.has(r.name)&&val(r)!=null).sort((a,b)=>val(b)-val(a)||a.name.localeCompare(b.name,'ko'));
  if(!ranked.length)return chartCard({title:'지역 순위',body:chartEmpty(alrimiAllBusy?'학교알리미 공시를 맞추고 있습니다.':'공시 자료가 없습니다.','layers'),span:12});
  const body=`<ol class="rank-list map-rank map-list">${ranked.map(r=>`<li><button type="button" class="text-button" data-district="${esc(r.name)}" title="${esc(r.name)} 지도로 확대"><span class="map-swatch q${metric==='none'?'-flat':scale?.stepOf(val(r))??'-na'}"></span><span>${esc(r.name)}</span></button><span class="rank-meta">${fmt(r.list.length)}개교</span><b>${num(val(r))}<small>${unit}</small></b></li>`).join('')}</ol>`;
  return chartCard({title:'지역 순위',caption:label+' 높은 순',body,note:'지역 이름을 누르면 지도를 그 지역으로 확대하고, 학사일정과 학급 편성도 불러옵니다.',span:12});
 }
-// 오른쪽 카드(지역 선택): 그 지역의 요약 숫자와 학생 수 순 학교 목록.
+// 지도 아래 카드(지역 선택): 그 지역의 요약 숫자와 학생 수 순 학교 목록.
 function mapFocusCard(r){
  const a=r.a,ranked=[...r.list].sort((x,y)=>(studentsOf(y)??-1)-(studentsOf(x)??-1)||x.SCHUL_NM.localeCompare(y.SCHUL_NM,'ko')),shown=ranked.slice(0,24);
  const facts=`<p class="facts"><span>학교 <b>${fmt(r.list.length)}</b>개교</span><span>학생 <b>${a.nS?fmt(a.students):'—'}</b>명</span><span>학급당 <b>${dec(a.perClass)}</b>명</span><span>소규모 학교 <b>${a.regular?fmt(a.small):'—'}</b>${a.regular?`<small>/${fmt(a.regular)}개교</small>`:''}</span></p>`;
@@ -830,12 +830,13 @@ function mapTip(el){
   if(dragged){dragged=false;return;}
   const dot=e.target.closest('[data-map-school]');
   if(dot){const s=state.allSchools.find(x=>x.SD_SCHUL_CODE===dot.dataset.mapSchool);if(!s)return;if(!state.schools.includes(s))selectDistrict(districtOf(s));schoolDetail(s.SD_SCHUL_CODE);return;}
-  // 고른 지역을 다시 눌러도 전체로 돌아가지 않는다(끌어서 옮기다 누르는 일이 잦다). 전체로는 오른쪽 카드의 '전체 지역 지도' 버튼으로.
+  // 고른 지역을 다시 눌러도 전체로 돌아가지 않는다(끌어서 옮기다 누르는 일이 잦다). 전체로는 지도 아래 카드의 '전체 지역 지도' 버튼으로.
   const area=e.target.closest('[data-map-district]');if(area&&area.dataset.mapDistrict!==state.loadedDistrict)selectDistrict(area.dataset.mapDistrict);
  });}
 // 한눈에 보기의 작은 지도: 점은 학교 정보, 시·군·구는 그 지역으로 좁힌다(이미 고른 지역은 그대로).
 $('#overview').addEventListener('click',e=>{const dot=e.target.closest('[data-mini-school]');if(dot){schoolDetail(dot.dataset.miniSchool);return;}const area=e.target.closest('[data-mini-district]');if(area&&area.dataset.miniDistrict!==state.loadedDistrict)selectDistrict(area.dataset.miniDistrict);});
-const viewText={overview:['한눈에 보기','관내 학교의 규모와 구성, 이번 달 일정을 한 화면에서 확인하세요.'],map:['학교 지도','관내 학교의 위치와 규모를 시·군·구 지도 위에서 확인하세요. 시·군·구를 누르면 그 지역으로 확대합니다.'],districts:['지역 비교','교육청 안의 시·군·구를 학교·학생·교원 규모와 소규모 학교 비율로 한눈에 비교하세요.'],schools:['학교별 현황','학교마다 학급·학생·교원 규모와 이번 달 일정을 이어서 확인하세요.'],calendar:['학사일정','관내 학교의 학사일정을 달력과 목록으로 확인하세요.'],offices:['시도교육청 비교','전국 시도교육청의 학교·학생·교원 규모를 학교알리미 공시로 한눈에 비교하세요.']};
+// 화면 이름과 부제. 키 순서는 왼쪽 메뉴 순서와 같다: 관내 학교(고른 지역을 따르는 네 화면) → 지역·시도 비교(관할 지역을 고르지 않고 모든 시·군·구나 시도를 나란히 놓는 두 화면).
+const viewText={overview:['한눈에 보기','관내 학교의 규모와 구성, 학교 일정, 초등 입학 예정을 한 화면에서 확인하세요.'],map:['학교 지도','관내 학교의 위치와 규모를 시·군·구 지도 위에서 확인하세요. 시·군·구를 누르면 그 지역으로 확대합니다.'],schools:['학교별 현황','학교마다 학급·학생·교사 수와 학교 일정을 카드나 표로 확인하세요.'],calendar:['학사일정','관내 학교의 학사일정을 달력과 목록으로 확인하세요.'],districts:['지역 비교','교육청 안의 시·군·구를 학생 규모, 소규모 학교 비율, 입학 예정, 학생 증감으로 나란히 비교하세요.'],offices:['시도 비교','전국 시도교육청을 학생 규모, 소규모 학교 비율, 입학 예정, 학생 증감으로 나란히 비교하세요.']};
 function setHeading(){
  const [title,subtitle]=viewText[state.view];$('#heading').textContent=title;$('#subtitle').textContent=subtitle;document.title=title+' · 학교모아';
  document.querySelectorAll('.nav[data-view]').forEach(b=>{const on=b.dataset.view===state.view;b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
@@ -843,8 +844,8 @@ function setHeading(){
 function renderOffices(){
  if(!officeSummary&&!summaryError)loadSummary();
  needCohort();
- $('#scope-summary').textContent='전국 · 17개 시도교육청';
- $('#view-status').textContent=officeSummary?`${officeSummary.rows.length}개 시도교육청 자료를 표시했습니다.`:summaryError||'시도교육청 현황을 불러오는 중입니다.';
+ $('#scope-summary').textContent='전국 / 17개 시도교육청';
+ $('#view-status').textContent=officeSummary?`${officeSummary.rows.length}개 시도교육청 자료를 표시했습니다.`:summaryError||'시도 비교 자료를 불러오는 중입니다.';
  $('#offices-view').innerHTML=officesView();
  setHeading();
 }
@@ -874,7 +875,7 @@ function draw(){
  $('#scope-summary').textContent=(state.demo?'데모 · ': '')+offices[state.loadedOffice].replace('교육청','')+' / '+(state.loadedDistrict||'전체 지역');
  $('#source').textContent=state.demo?'데모 · 가상 학교 및 일정':'NEIS · '+offices[state.loadedOffice];$('#source').classList.toggle('live',!state.demo);
  // 한눈에 보기는 학교급·검색 필터와 관계없이 선택한 지역 전체를 요약한다(필터는 아래 두 화면에만 보인다).
- if(compare){ensureAllAlrimi();needSummary();needCohort();$('#scope-summary').textContent=(state.demo?'데모 · ':'')+offices[state.loadedOffice].replace('교육청','')+' · 시·군·구 비교';$('#compare-view').innerHTML=compareView();return;}
+ if(compare){ensureAllAlrimi();needSummary();needCohort();$('#scope-summary').textContent=(state.demo?'데모 · ':'')+offices[state.loadedOffice].replace('교육청','')+' / '+(state.allSchools.length?new Set(state.allSchools.map(districtOf)).size+'개 ':'')+'시·군·구';$('#compare-view').innerHTML=compareView();return;}
  if(map){ensureAllAlrimi();loadMap();renderMap();return;}
  if(overview){needSummary();needCohort();const evAll=byDate(visibleEvents());$('#stats').innerHTML=kpiStrip(state.schools,evAll);$('#overview').innerHTML=overviewCards(state.schools,evAll);return;}
  const filtered=state.view==='calendar'?events():[],items=schools();

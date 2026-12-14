@@ -141,3 +141,26 @@ test('통학구역 이름표와 기준일 표기를 읽기 좋게 바꾼다',()=
  assert.equal(a.run("zoneBase('2026-09-20')"),'2026.9.20');
  assert.equal(a.run("zoneSource({source:'한국교육시설안전원 초등학교통학구역',base:'2026-09-20'})"),'통학구역: 한국교육시설안전원 초등학교통학구역(2026.9.20 기준)');
 });
+
+test('왼쪽 메뉴는 화면 이름표(viewText)와 같은 화면을 같은 순서·같은 이름으로 가리킨다',async()=>{
+ const html=await readFile(new URL('./public/index.html',import.meta.url),'utf8');
+ const items=[...html.matchAll(/<button class="nav[^"]*" data-view="([^"]+)"><svg[^>]*><use href="#([^"]+)"\/><\/svg><span>([^<]+)<\/span>/g)].map(m=>({view:m[1],icon:m[2],label:m[3]}));
+ const a=app();
+ assert.equal(items.map(i=>i.view).join(),'overview,map,schools,calendar,districts,offices');
+ assert.equal(items.map(i=>i.view).join(),a.run('Object.keys(viewText).join()'));
+ for(const i of items){
+  assert.equal(i.label,a.run(`viewText[${JSON.stringify(i.view)}][0]`));
+  assert.ok(html.includes(`<symbol id="${i.icon}"`),`아이콘 심벌 ${i.icon}`);
+  // 예전에 공유한 주소(#view=…)가 그대로 열려야 하므로 화면 id는 바꾸지 않는다.
+  a.context.location.hash='#view='+i.view;assert.equal(a.run('readUrl().view'),i.view);
+ }
+ // 모양이 다른 메뉴 버튼을 놓치지 않았고, 마크업의 모든 data-view가 이름표에 있는 화면이다(없는 화면을 누르면 setHeading에서 멈춘다).
+ assert.equal(items.length,(html.match(/class="nav[ "]/g)||[]).length);
+ for(const [,v] of html.matchAll(/data-view="([^"]+)"/g))assert.ok(a.run(`Object.hasOwn(viewText,${JSON.stringify(v)})`),`viewText에 없는 화면 ${v}`);
+ // 메뉴 묶음마다 보이는 라벨이 하나씩 있고 nav가 그 라벨을 가리킨다.
+ const labels=[...html.matchAll(/<p class="nav-label" id="([^"]+)">/g)].map(m=>m[1]);
+ const groups=[...html.matchAll(/<nav class="nav-group" aria-labelledby="([^"]+)">/g)].map(m=>m[1]);
+ assert.equal(groups.join(),labels.join());assert.equal(groups.length,2);
+ // Worker의 CSP(style-src 'self')에서는 인라인 style이 걸러진다.
+ assert.doesNotMatch(html,/\sstyle=/);
+});

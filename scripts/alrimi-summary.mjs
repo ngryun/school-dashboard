@@ -1,4 +1,4 @@
-// 공시 스냅숏(public/alrimi/<시도>-<학교급>.json)을 시도교육청 현황 화면용 요약(public/alrimi/summary.json)으로 묶는다.
+// 공시 스냅숏(public/alrimi/<시도>-<학교급>.json)을 시도 비교 화면용 요약(public/alrimi/summary.json)으로 묶는다.
 // fetch-alrimi.mjs가 끝에 호출하며, 따로 실행해도 된다(node scripts/alrimi-summary.mjs).
 import { readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';

@@ -69,16 +69,18 @@ main:focus{outline:none}
 .topbar-right .button{white-space:nowrap}
 .layout{display:grid;grid-template-columns:var(--side) minmax(0,1fr);gap:12px;align-items:start}
 .side{position:sticky;top:16px;padding:10px;display:flex;flex-direction:column;gap:2px}
-.nav-label{font-size:10.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);margin:0;padding:12px 10px 5px}
+.nav-label{font-size:10.5px;font-weight:800;letter-spacing:.8px;color:var(--muted);margin:0;padding:12px 10px 5px}
 .nav-label:first-child{padding-top:4px}
 .nav-group{display:grid;gap:4px}
-.nav{width:100%;display:flex;align-items:center;gap:10px;border:1px solid transparent;background:transparent;border-radius:var(--r-s);padding:10px 12px;color:var(--ink);font-size:14px;font-weight:700;text-align:left;line-height:1.35;transition:background .15s,color .15s,box-shadow .15s}
+.nav{width:100%;min-width:0;display:flex;align-items:center;gap:10px;border:1px solid transparent;background:transparent;border-radius:var(--r-s);padding:10px 12px;color:var(--ink);font-size:14px;font-weight:700;text-align:left;line-height:1.35;transition:background .15s,color .15s,box-shadow .15s}
 .nav .i{width:18px;height:18px;opacity:.6}
+/* 라벨이 칸보다 길어지면(대체 글꼴, 아주 좁은 화면) 옆 칸을 덮지 않고 말줄임한다. */
+.nav span{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .nav:hover{background:var(--surface-3)}
 .nav.active{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 4px 12px rgba(31,111,235,.25)}
 .nav.active .i{opacity:1}
 .side-foot{margin:12px 2px 2px;padding:12px 8px 4px;border-top:1px solid var(--line-soft);display:grid;gap:4px}
-.side-foot p{margin:0 0 2px;font-size:10.5px;font-weight:800;letter-spacing:.8px;color:var(--muted)}
+.side-foot p{margin:0 0 2px;font-size:12px;font-weight:650;color:var(--faint)}
 .side-foot span{font-size:12px;color:var(--faint);line-height:1.5}
 .side-foot b{display:block;font-weight:650;color:var(--ink-2)}
 main{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0}
@@ -456,7 +458,7 @@ td small{display:block;color:var(--muted);margin-top:3px;font-size:12px}
 #schools-view .table-wrap{border-top:1px solid var(--line-soft)}
 .board-note{padding:0 20px 14px}
 
-/* ===== 시도교육청 비교 ===== */
+/* ===== 시도 비교(지역 비교·학교 지도도 같은 .offices 틀을 쓴다) ===== */
 .offices{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
 .sbars{display:grid;gap:7px}
 .sbar-row{display:grid;grid-template-columns:44px minmax(0,1fr) 96px;align-items:center;gap:12px;padding:2px 6px;margin:0 -6px;font-size:13px;color:var(--ink-2);border-radius:6px}
@@ -661,13 +663,15 @@ dialog table{min-width:480px}
   .filters{flex-wrap:wrap}
   .search{width:100%}
 }
-/* 태블릿 세로(761~900px): 왼쪽 메뉴가 본문을 눌러 달력이 더 좁아지므로 메뉴를 위쪽 한 줄 탭으로 올린다. */
+/* 태블릿 세로(761~900px): 왼쪽 메뉴가 본문을 눌러 달력이 더 좁아지므로 메뉴를 위쪽 한 줄 탭으로 올린다.
+   묶음마다 flex 한 줄이고(관내 학교 4 | 지역·시도 비교 2) 둘째 묶음 앞에 세로선을 둔다. 묶음 폭 비율(flex 4와 2)은 묶음 안 항목 수와 같게 두어 여섯 칸이 같은 폭이 된다 — 메뉴 수가 바뀌면 이 두 숫자만 고친다. */
 @media(max-width:900px){
   .layout{grid-template-columns:minmax(0,1fr)}
-  .side{position:static;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;padding:5px}
+  .side{position:static;flex-direction:row;gap:0;padding:5px}
   .nav-label,.side-foot{display:none}
-  .nav-group{display:contents}
-  .nav{justify-content:center;white-space:nowrap;padding:9px 6px;font-size:12.5px;gap:5px}
+  .nav-group{display:flex;gap:4px;flex:4 1 0;min-width:0}
+  .nav-group~.nav-group{flex-grow:2;margin-left:6px;padding-left:6px;border-left:1px solid var(--line)}
+  .nav{width:auto;flex:1 1 0;min-height:40px;justify-content:center;white-space:nowrap;padding:9px 6px;font-size:12.5px;gap:5px}
   .nav .i{width:16px;height:16px}
 }
 @media(max-width:860px){.span-6{grid-column:1/-1}}
@@ -683,9 +687,11 @@ dialog table{min-width:480px}
   #settings{padding:0;width:40px;min-height:40px}
   #settings span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .layout{gap:10px}
-  /* 메뉴 6개: 6칸 격자에 줄마다 3개(span 2)씩 두 줄로 채운다. 메뉴 수가 바뀌면 span을 조정한다. 아이콘을 빼야 '시도교육청 비교'가 들어간다. */
-  .side{grid-template-columns:repeat(6,minmax(0,1fr))}
-  .nav{padding:9px 4px;font-size:12.5px;gap:6px;grid-column:span 2}
+  /* 휴대폰 메뉴: 묶음이 곧 줄이다 — 윗줄 관내 학교 4칸, 가로선, 아랫줄 지역·시도 비교 2칸. 윗줄 4칸에 아이콘 자리가 없어 두 줄 모두 글자만 둔다. */
+  .side{flex-direction:column}
+  .nav-group{flex:none}
+  .nav-group~.nav-group{flex-grow:0;margin:5px 0 0;padding:5px 0 0;border-left:0;border-top:1px solid var(--line-soft)}
+  .nav{padding:9px 4px}
   .nav .i{display:none}
   .sbar-row.wide{grid-template-columns:52px minmax(0,1fr) 80px;gap:8px}
   main{gap:10px}
@@ -776,6 +782,8 @@ dialog table{min-width:480px}
   .brand-bi{height:22px}
   .topbar-title strong{font-size:16px}
 }
+/* 가장 좁은 휴대폰(320px대): 윗줄 4칸이 빠듯하므로 글자를 조금 줄이고 칸 폭을 글자 길이에 맞춘다. */
+@media(max-width:359px){.nav{font-size:12px;padding:9px 2px;flex-basis:auto}}
 @media(prefers-reduced-motion:reduce){
   *{transition:none!important;animation:none!important}
   #load:disabled::before,[data-load-alrimi]:disabled::before,[data-load-classes]:disabled::before,#timetable-load:disabled::before{display:none}
