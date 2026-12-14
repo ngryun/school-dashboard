@@ -6,15 +6,26 @@ const icon=name=>'<svg class="i" aria-hidden="true"><use href="#i-'+name+'"/></s
 // --- 차트 부품 (라이브러리 없음, 인라인 SVG). CSP 때문에 색은 클래스, 길이는 SVG 속성으로만 표현한다.
 // 비율은 늘 소수 한 자리 문자열('25.0')로 통일한다(호출처는 모두 '%'를 붙이는 문자열 맥락).
 const pct=(n,total)=>total?(n/total*100).toFixed(1):'0.0';
-function donutChart({segments,center,sub,size=152,stroke=18,label,legend=true}){
- const total=segments.reduce((a,s)=>a+(s.value||0),0),r=(size-stroke)/2,c=2*Math.PI*r,live=segments.filter(s=>s.value>0),gap=live.length>1?2.5:0;let offset=0;
- const arcs=live.map(s=>{const len=Math.max(0,c*s.value/total-gap),el=`<circle class="donut-seg ${esc(s.cls)}" r="${r}" cx="${size/2}" cy="${size/2}" stroke-width="${stroke}" stroke-dasharray="${len.toFixed(2)} ${(c-len).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}"><title>${esc(s.label)} ${fmt(s.value)} (${pct(s.value,total)}%)</title></circle>`;offset+=len+gap;return el;});
- return `<div class="donut"><svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" role="img" aria-label="${esc(label||'')}"><g transform="rotate(-90 ${size/2} ${size/2})">${total?arcs.join(''):`<circle class="donut-track" r="${r}" cx="${size/2}" cy="${size/2}" stroke-width="${stroke}"/>`}</g><text x="50%" y="47%" class="donut-value" text-anchor="middle">${esc(center)}</text><text x="50%" y="63%" class="donut-sub" text-anchor="middle">${esc(sub||'')}</text></svg>${legend?`<ul class="legend-list">${segments.map(s=>`<li class="${s.value?'':'is-zero'}"><span class="swatch ${esc(s.cls)}"></span><span class="lg-label">${esc(s.label)}</span><b>${fmt(s.value)}</b><small>${total&&s.value?pct(s.value,total)+'%':'—'}</small></li>`).join('')}</ul>`:''}</div>`;
+// 작은 학교급도 사라지지 않게 양쪽 틈을 호 길이에 맞춘다. 가운데는 가리킨 학교급의 비중을 보여 준다.
+function donutChart(rows,total){
+ const circumference=2*Math.PI*70,live=rows.filter(r=>r.n>0);
+ let offset=0;
+ const center=(value,sub)=>`<text x="80" y="82" class="donut-value">${esc(value)}</text><text x="80" y="104" class="donut-sub">${esc(sub)}</text>`;
+ const arcs=live.map(({t,n,cls})=>{
+  const length=circumference*n/total,gap=live.length>1?Math.min(3,length*.35):0;
+  const start=offset+gap/2;
+  offset+=length;
+  return `<g class="donut-part"><circle class="donut-seg ${esc(cls)}" r="70" cx="80" cy="80" transform="rotate(-90 80 80)" stroke-dasharray="${length-gap} ${circumference}" stroke-dashoffset="${-start}"><title>${esc(t)} ${fmt(n)}개교 (${pct(n,total)}%)</title></circle><g class="donut-detail">${center(pct(n,total)+'%',t)}</g></g>`;
+ });
+ return `<div class="donut"><svg viewBox="0 0 160 160" text-anchor="middle" role="img" aria-label="학교급별 학교 수, 전체 ${fmt(total)}개교">${arcs.join('')}<g class="donut-total">${center(fmt(total),'개교')}</g></svg></div>`;
 }
 // 두 열(cols=2)일 때는 순위를 열 단위로 나눈다(왼쪽 열 1~10위, 오른쪽 열 11~20위). 눈금(max)은 두 열이 공유한다.
 function barChart({rows,unit='',cls='accent',max,cols=1}){
  const top=max||Math.max(1,...rows.map(r=>r.value||0));
- const row=r=>{const w=r.value>0?Math.max(1.2,r.value/top*100):0,c=esc(r.cls||(r.muted?'neutral':cls));return `<div class="bar-row${r.muted?' is-muted':''}" title="${esc(r.label)} ${fmt(r.value)}${esc(unit)}${r.hint?' · '+esc(r.hint):''}"><span class="bar-label">${esc(r.label)}${r.sub?`<small>${esc(r.sub)}</small>`:''}</span><svg class="bar-track" height="8" width="100%" aria-hidden="true"><line class="bar-axis" x1="0.5" y1="0" x2="0.5" y2="8"/>${w?`<rect class="bar-fill ${c}" width="${w.toFixed(1)}%" height="8" rx="3"/><rect class="bar-fill ${c}" width="3" height="8"/>`:''}</svg><b class="bar-value">${fmt(r.value)}<small>${esc(unit)}</small></b></div>`;};
+ const row=r=>{
+  const width=(r.value/top*100).toFixed(2),c=esc(r.cls||(r.muted?'neutral':cls));
+  return `<div class="bar-row${r.muted?' is-muted':''}" title="${esc(r.label)} ${fmt(r.value)}${esc(unit)}${r.hint?' · '+esc(r.hint):''}"><span class="bar-label">${esc(r.label)}</span><svg class="bar-track" height="9" width="100%" aria-hidden="true"><rect class="bar-fill ${c}" width="${width}%" height="9" rx="4.5"/></svg><b class="bar-value">${fmt(r.value)}<small>${esc(unit)}</small></b></div>`;
+ };
  if(cols>1){const half=Math.ceil(rows.length/2);return `<div class="bars cols-2"><div class="bars">${rows.slice(0,half).map(row).join('')}</div><div class="bars">${rows.slice(half).map(row).join('')}</div></div>`;}
  return `<div class="bars">${rows.map(row).join('')}</div>`;
 }
@@ -191,7 +202,39 @@ function schools(){return state.schools.filter(s=>(state.type==='전체'||s.SCHU
 const isSaturdayClosure=e=>String(e.EVENT_NM||'').replace(/\s+/g,'')==='토요휴업일';
 const visibleEvents=(list=state.events)=>list.filter(e=>!isSaturdayClosure(e));
 function events(){return visibleEvents().filter(e=>(state.type==='전체'||e.SCHUL_KND_SC_NM===state.type)&&matchesQuery([e.SCHUL_NM,e.EVENT_NM,e.EVENT_CNTNT])).sort((a,b)=>a.AA_YMD.localeCompare(b.AA_YMD)||a.SCHUL_NM.localeCompare(b.SCHUL_NM,'ko'));}
-function eventButton(e){const index=state.events.indexOf(e);return `<button class="event ${color(e.SCHUL_KND_SC_NM)}" data-event="${index}" title="${esc(e.SCHUL_NM+' · '+e.EVENT_NM)}">${esc(e.SCHUL_NM.replace(/학교$/,''))} · ${esc(e.EVENT_NM)}</button>`;}
+function eventButton(e){
+ const school=e.SCHUL_NM.replace(/(초등|중|고등)학교$/,m=>m[0]),label=esc(e.SCHUL_NM+' · '+e.EVENT_NM);
+ return `<button type="button" class="event" data-event="${state.events.indexOf(e)}" title="${label}" aria-label="${label}"><i class="swatch ${color(e.SCHUL_KND_SC_NM)}"></i><b>${esc(school)}</b><span>${esc(e.EVENT_NM)}</span></button>`;
+}
+// 날짜별 목록과 하루 상세창이 같은 학교·일정 버튼을 사용한다.
+const eventIndices=()=>new Map(state.events.map((e,i)=>[e,i]));
+function dailyEvents(items,indices){
+ return `<ul class="daily-events">${items.map(e=>`<li>
+  <button class="text-button daily-school" data-school="${esc(e.SD_SCHUL_CODE)}"><i class="swatch ${color(e.SCHUL_KND_SC_NM)}"></i><span>${esc(e.SCHUL_NM)}</span><span class="sr-only">${esc(e.SCHUL_KND_SC_NM)}</span></button>
+  <button class="text-button daily-title" data-event="${indices.get(e)}">${esc(e.EVENT_NM)}${icon('next')}</button>
+ </li>`).join('')}</ul>`;
+}
+function scheduleList(daily){
+ const indices=eventIndices(),today=ymd(now);
+ return [...daily].map(([date,items])=>`<section class="schedule-day">
+  <h3><time datetime="${date.slice(0,4)}-${date.slice(4,6)}-${date.slice(6)}"${date===today?' aria-current="date"':''}>${esc(shortDate(date))}</time><small>${fmt(items.length)}건</small></h3>
+  ${dailyEvents(items,indices)}
+ </section>`).join('');
+}
+function calendarDay(d,current,entries){
+ const ds=ymd(d),today=ds===ymd(now)?' aria-current="date"':'',label=d.getMonth()+1+'월 '+d.getDate()+'일';
+ if(!entries.length)return `<div class="day${current?'':' outside'}"><span class="date"${today}>${d.getDate()}</span></div>`;
+ const dots=[...new Set(entries.map(e=>color(e.SCHUL_KND_SC_NM)))].map(c=>`<i class="swatch ${c}"></i>`).join('');
+ const more=entries.length-3;
+ return `<div class="day" data-date="${ds}">
+  <div class="day-head">
+   <button type="button" class="date" data-day="${ds}"${today} aria-label="${label} 일정 ${entries.length}건 보기">${d.getDate()}</button>
+   ${more>0?`<button class="more" data-day="${ds}" title="일정 ${entries.length}건 모두 보기" aria-label="${label} 일정 ${more}건 더 보기">+${fmt(more)}건</button>`:''}
+  </div>
+  <span class="day-count" aria-hidden="true">${fmt(entries.length)}건</span><span class="day-dots" aria-hidden="true">${dots}</span>
+  ${entries.slice(0,3).map(eventButton).join('')}
+ </div>`;
+}
 const eventRules=[['입학·졸업·개학',/입학|졸업|수료|개학|종업|방학식/],['휴업·공휴일',/휴업|방학|개교기념|공휴|대체|휴일|추석|설날|한글날|개천절|현충일|광복절|성탄|크리스마스|어린이날|석가탄신|부처님/],['평가·고사',/고사|평가|시험|모의|수능/],['체험·행사',/체험|수학여행|소풍|축제|한마당|대회|발표회|운동회|캠프|견학|수련|현장/],['상담·연수·협의',/상담|연수|협의회|워크숍|회의|설명회|공개수업|학부모/]];
 const eventType=name=>(eventRules.find(([,re])=>re.test(name||''))||['기타'])[0];
 // 구성 띠: 한 종류뿐이면 꽉 찬 막대는 의미가 없어 범례만 돌려준다. 아주 작은 조각(국립 2개교 = 0.3%)도 보이도록
@@ -274,9 +317,9 @@ function overviewCards(items,evList){
  const kindRows=types.slice(1).map(t=>{const list=items.filter(s=>s.SCHUL_KND_SC_NM===t);return {t,cls:color(t),n:list.length,a:agg(list)};});
  // 학교 비중(%)은 학교 수 아래에 작게 적는다(학교급 이름 옆에 두면 무엇의 비중인지 알 수 없다).
  const cells=(n,a,share)=>`<td class="num">${fmt(n)}${share?`<small>${share}</small>`:''}</td><td class="num">${a.nS?fmt(a.students):'—'}</td><td class="num">${a.nC?fmt(a.classes):'—'}</td><td class="num">${a.nT?fmt(a.teachers):'—'}</td><td class="num">${dec(a.perClass)}</td>`;
- const kindTable=`<div class="table-wrap"><table class="mini-table"><thead><tr><th>학교급</th><th class="num">학교<small>비중</small></th><th class="num">학생</th><th class="num">학급</th><th class="num">교사</th><th class="num">학급당 학생<small>명</small></th></tr></thead><tbody>${kindRows.map(r=>`<tr class="${r.n?'':'is-zero'}"><td><span class="swatch ${r.cls}"></span>${r.t}</td>${cells(r.n,r.a,r.n?pct(r.n,items.length)+'%':'')}</tr>`).join('')}</tbody><tfoot><tr><td>합계</td>${cells(items.length,all,'')}</tr></tfoot></table></div>`;
+ const kindTable=`<div class="table-wrap"><table class="mini-table"><thead><tr><th>학교급</th><th class="num">학교<small>비중</small></th><th class="num">학생</th><th class="num">학급</th><th class="num">교사</th><th class="num">학급당<wbr> 학생<small>명</small></th></tr></thead><tbody>${kindRows.map(r=>`<tr class="${r.n?'':'is-zero'}"><td><span class="swatch ${r.cls}"></span>${r.t}</td>${cells(r.n,r.a,r.n?pct(r.n,items.length)+'%':'')}</tr>`).join('')}</tbody><tfoot><tr><td>합계</td>${cells(items.length,all,'')}</tr></tfoot></table></div>`;
  const fond=[['공립','accent'],['국립','accent-2'],['사립','neutral']].map(([f,cls])=>({label:f,value:items.filter(s=>s.FOND_SC_NM===f).length,cls})),fondStrip=stripChart(fond);
- const composition=chartCard({title:'학교급별 현황',caption:scope+(all.nS?' · 학생·교사 학교알리미 공시':''),body:`<div class="kind-split">${donutChart({segments:kindRows.map(r=>({label:r.t,value:r.n,cls:r.cls})),center:fmt(items.length),sub:'개교',label:'학교급별 학교 수',legend:false})}${kindTable}</div>${fondStrip?block('설립 구분',fondStrip):''}`,span:7});
+ const composition=chartCard({title:'학교급별 현황',caption:scope+(all.nS?' · 학생·교사 학교알리미 공시':''),body:`<div class="kind-split">${donutChart(kindRows,items.length)}${kindTable}</div>${fondStrip?block('설립 구분',fondStrip):''}`,span:7});
  const known=items.filter(s=>classesOf(s)!=null),bands=[['6학급 이하',0,6],['7~12학급',7,12],['13~24학급',13,24],['25학급 이상',25,Infinity]];
  const sizeRows=bands.map(([label,lo,hi])=>({label,value:known.filter(s=>{const c=classesOf(s);return c>=lo&&c<=hi;}).length}));
  // 학생 수 구간은 소규모 학교 기준(특수학교 제외)과 맞춰 초·중·고만 센다.
@@ -299,12 +342,29 @@ function cohortCard(items){
  if(rate==null)return '';
  const first=series[0],last=series.at(-1),office=cohortData.byOffice[state.loadedOffice],scope=state.loadedDistrict||officeShort[state.loadedOffice]+' 전체';
  const delta=n=>{const d=(n/first.n-1)*100;return (d>0?'+':d<0?'−':'')+Math.abs(d).toFixed(1)+'%';};
- const rows=series.map((c,i)=>({label:c.year+'년',sub:i?delta(c.n):'올해 초1 · 기준',value:c.n,muted:!i,hint:`${c.year-7}년생`}));
+ // SVG의 높이와 너비에 같은 비율을 두고 화면 폭에 따라 한 축만 100%로 덮어쓴다.
+ const max=Math.max(...series.map(c=>c.n));
+ const columns=series.map(({year,n},i)=>{
+  const extent=(n/max*100).toFixed(2)+'%',change=i?delta(n):'기준';
+  return `<li title="${year-7}년생 · ${fmt(n)}명 · ${i?from+'년 대비 '+change:'올해 초1 기준'}"><span class="cohort-year">${year}년<small>${change}</small></span><div class="cohort-plot"><b>${fmt(n)}<small>명</small></b><svg aria-hidden="true" width="${extent}" height="${extent}"><rect width="100%" height="100%"/></svg></div></li>`;
+ }).join('');
  const refs=[state.loadedDistrict?[officeShort[state.loadedOffice]+' 전체',cohortOf(office.total,from).ratio]:null,['전국',cohortOf(cohortData.nation,from).ratio]].filter(r=>r&&r[1]!=null);
  let g1=0;for(const s of items)if(s.SCHUL_KND_SC_NM==='초등학교')g1+=alrimiStats.get(s.SD_SCHUL_CODE)?.grades?.find(g=>g.label==='1학년')?.students||0;
  const stat=`<div class="cohort-stat"><span class="kpi-label">${last.year}년 입학 예정 ÷ ${from}년 입학</span><strong>${(rate*100).toFixed(1)}<small>%</small></strong><span class="kpi-sub"><span>${fmt(first.n)}명 → ${fmt(last.n)}명</span>${refs.length?`<span class="kpi-ref" title="입학 예정 비 기준값 · 주민등록 인구">${refs.map(([l,v])=>`${esc(l)} <b>${ratio(v)}</b>`).join(' · ')}</span>`:''}</span>${g1?`<dl class="defs"><dt>올해 초1 재학</dt><dd><b>${fmt(g1)}</b>명 · 같은 나이 주민등록 인구의 ${pct(g1,first.n)}%</dd></dl>`:''}</div>`;
  const regrouped=office.regrouped.length&&(!state.loadedDistrict||office.regrouped.includes(state.loadedDistrict))?` ${office.regrouped.join('·')}는 구 개편 전 읍·면·동 인구를 새 구로 다시 묶은 값입니다.`:'';
- return chartCard({title:'초등 입학 예정',caption:`${scope} · 주민등록 인구 ${cohortData.baseYear}년 12월 말`,body:`<div class="cohort-split">${stat}${barChart({rows,unit:'명'})}</div>`,note:`입학 연도는 출생 연도 + 7로 잡았습니다(${from-7}년생 → ${from}년 입학). 주민등록지 기준이라 학교 소재지 기준인 재학생 수와 다르고, 입학 전 전출입·취학 유예·조기 입학은 반영되지 않습니다.${regrouped}${state.loadedDistrict?'':' 시·군·구별 값은 <button type="button" class="link-button" data-view="districts">지역 비교</button>에 있습니다.'}`,span:12});
+ return chartCard({title:'초등 입학 예정',caption:`${scope} · 주민등록 인구 ${cohortData.baseYear}년 12월 말`,body:`<div class="cohort-split">${stat}<ul class="cohort-years" aria-label="입학 연도별 인구와 ${from}년 대비 증감률">${columns}</ul></div>`,note:`입학 연도는 출생 연도 + 7로 잡았습니다(${from-7}년생 → ${from}년 입학). 주민등록지 기준이라 학교 소재지 기준인 재학생 수와 다르고, 입학 전 전출입·취학 유예·조기 입학은 반영되지 않습니다.${regrouped}${state.loadedDistrict?'':' 시·군·구별 값은 <button type="button" class="link-button" data-view="districts">지역 비교</button>에 있습니다.'}`,span:12});
+}
+// 전체 길이로 순위를, 내부 색으로 학교급 구성을 나타낸다. 끝만 둥글게 잘라 작은 조각의 폭을 지킨다.
+function stackedBar(name,label,total,unit,max,kinds){
+ let offset=0;
+ const segments=kinds.map(([t,n])=>{
+  if(!n)return '';
+  const x=offset/total*100;
+  offset+=n;
+  return `<rect class="bar-fill ${color(t)}" x="${x.toFixed(4)}%" width="${(n/total*100).toFixed(4)}%" height="100%"><title>${esc(name)} · ${t} ${fmt(n)}${unit} (${pct(n,total)}%)</title></rect>`;
+ }).join('');
+ const description=name+' '+label+' '+fmt(total)+unit+': '+kinds.map(([t,n])=>t+' '+fmt(n)).join(', ');
+ return `<div class="sbar-track" role="img" aria-label="${esc(description)}"><svg width="${(total/max*100).toFixed(4)}%" height="100%">${segments}</svg></div>`;
 }
 // 지역별 현황(전체 지역): 시·군·구마다 학교급 구성 막대(모든 지역 같은 눈금)와 규모 지표. 지역 이름을 누르면 그 지역으로 좁힌다.
 const districtCols=[['name','지역'],['schools','학교'],['students','학생'],['perClass','학급당 학생'],['small','소규모 학교',()=>`학생 ${smallLimit()}명 이하 · 비율`]];
@@ -315,7 +375,7 @@ function districtCard(items){
  const key=state.districtSort,val={schools:r=>r.list.length,students:r=>r.a.nS?r.a.students:null,perClass:r=>r.a.perClass,small:r=>r.a.regular?r.a.small/r.a.regular:null}[key],byName=(a,b)=>a.name.localeCompare(b.name,'ko');
  rows.sort(val?(a,b)=>(val(b)??-1)-(val(a)??-1)||byName(a,b):byName);
  const max=Math.max(1,...rows.map(r=>r.list.length));
- const bar=r=>{let x=0;return `<svg class="sbar-track" width="100%" height="12" role="img" aria-label="${esc(r.name+' 학교 '+r.list.length+'개: '+r.kinds.map(([t,n])=>t+' '+n).join(', '))}">${r.kinds.map(([t,n])=>{if(!n)return '';const w=n/max*100,el=`<rect class="bar-fill ${color(t)}" x="${x.toFixed(3)}%" width="${w.toFixed(3)}%" height="12" rx="2"><title>${esc(r.name)} · ${t} ${n}개교</title></rect>`;x+=w;return el;}).join('')}</svg>`;};
+ const bar=r=>stackedBar(r.name,'학교',r.list.length,'개교',max,r.kinds);
  // 막대·숫자·정렬이 모두 '비율'을 가리키게 한다(지역 비교표와 같은 형식). 개수는 옆에 작게.
  const small=a=>a.regular?`${meter(a.small/a.regular)}<small>${fmt(a.small)}/${fmt(a.regular)}개교</small>`:'—';
  const head=sortHeads(districtCols,key,'district-sort');
@@ -394,8 +454,16 @@ function gradeData(s){
  return null;
 }
 function gradeBars(data){
- const max=Math.max(1,...data.bars.map(b=>b.value));
- return `<div class="gbars" role="img" aria-label="${esc(data.head+' '+data.bars.map(b=>b.label+' '+b.value).join(', '))}">${data.bars.map(b=>{const h=b.value?Math.max(4,b.value/max*100):0;return `<div class="gbar" title="${esc(b.title)}"><svg width="100%" height="36" aria-hidden="true"><rect class="gbar-fill" x="16%" width="68%" y="${(100-h).toFixed(1)}%" height="${h.toFixed(1)}%" rx="2.5"/></svg><b>${fmt(b.value)}</b><small>${esc(b.label)}</small></div>`;}).join('')}</div>`;
+ const max=Math.max(1,...data.bars.map(b=>b.value)),unit=data.unit==='students'?'명':'학급';
+ const description=data.head+' '+data.bars.map(b=>b.label+' '+fmt(b.value)+unit).join(', ');
+ // 과정이 많은 특수학교는 같은 눈금을 유지하면서 두 줄로 나눈다.
+ const bars=data.bars.map(b=>{
+  const height=(b.value/max*100).toFixed(2);
+  return `<div class="gbar" title="${esc(b.title)}"><div class="gbar-plot"><b>${fmt(b.value)}</b><svg width="100%" height="${height}%" aria-hidden="true"><rect width="100%" height="100%"/></svg></div><small>${esc(b.label)}</small></div>`;
+ });
+ const count=bars.length>7?Math.ceil(bars.length/2):bars.length;
+ const row=items=>`<div class="gbar-row">${items.join('')}</div>`;
+ return `<div class="gbars" role="img" aria-label="${esc(description)}">${row(bars.slice(0,count))}${count<bars.length?row(bars.slice(count)):''}</div>`;
 }
 function schoolCard(s,evIdx,withAlrimi){
  const code=s.SD_SCHUL_CODE,st=alrimiStats.get(code),cls=color(s.SCHUL_KND_SC_NM),loading=state.busy&&state.eventsLoaded,ready=((state.eventsLoaded&&!loading)&&!state.failedSchools.has(code))||state.demo;
@@ -406,8 +474,19 @@ function schoolCard(s,evIdx,withAlrimi){
  const metrics=withAlrimi?[metric('학급',classesOf(s),'학급'),metric('학생',st?.students,'명'),metric('교사',st?.teachers,'명'),metric('학교 일정',events,'건')]:[metric('학급',classTotal(s),'학급'),metric('학교 일정',events,'건'),metric('설립',founded,'년',String(founded))];
  const grade=gradeData(s);
  const tags=[s.FOND_SC_NM,{'남':'남학교','여':'여학교'}[s.COEDU_SC_NM]].filter(Boolean).join(' · ');
- const eventsBody=!ready?`<p class="sc-na${state.failedSchools.has(code)?' error-text':''}">${loading?'불러오는 중…':state.failedSchools.has(code)?'일정 조회에 실패했습니다. 다시 조회해 주세요.':'학사일정 조회 전입니다.'}</p>`:!list.length?`<p class="sc-na">${m}월에 등록된 학교 일정이 없습니다.</p>`:`<ul class="sc-events">${shown.map(i=>{const e=state.events[i];return `<li><button class="sc-event" data-event="${i}" title="${esc(e.EVENT_NM)}"><time>${shortDate(e.AA_YMD)}</time><span>${esc(e.EVENT_NM)}</span></button></li>`;}).join('')}</ul>${list.length>shown.length?`<button class="sc-more" data-school="${esc(code)}">${m}월 일정 ${list.length-shown.length}건 더 보기</button>`:''}`;
- return `<article class="school-card k-${cls}"><div class="sc-head"><div class="sc-title"><p class="sc-kicker"><span class="badge ${cls}">${esc(s.SCHUL_KND_SC_NM)}</span>${tags?`<span>${esc(tags)}</span>`:''}</p><h3 class="sc-name"><button class="text-button" data-school="${esc(code)}">${esc(s.SCHUL_NM)}</button></h3><p class="sc-sub">${esc(townOf(s))}${s.ORG_TELNO?' · '+esc(s.ORG_TELNO):''}</p></div><button class="icon-button" data-school="${esc(code)}" aria-label="${esc(s.SCHUL_NM)} 상세정보">${icon('next')}</button></div><dl class="sc-metrics m${metrics.length}">${metrics.join('')}</dl>${grade?`<div class="sc-sec"><p class="sc-sec-head">${grade.head}<small>${esc(grade.note)}</small></p>${gradeBars(grade)}</div>`:state.eventsLoaded&&!state.demo?`<div class="sc-sec"><p class="sc-sec-head">학년별 학급</p><p class="sc-na">${state.busy?'불러오는 중…':classCache.has(classKey(s))?'공개된 학급 정보가 없습니다.':'학급 정보를 불러오지 못했습니다.'}</p></div>`:''}${state.eventsLoaded||state.demo?`<div class="sc-sec"><p class="sc-sec-head">${upcoming.length?'다가오는 일정':m+'월 일정'}</p>${eventsBody}</div>`:''}</article>`;
+ const eventsBody=!ready?`<p class="sc-na${state.failedSchools.has(code)?' error-text':''}">${loading?'불러오는 중…':state.failedSchools.has(code)?'일정 조회에 실패했습니다. 다시 조회해 주세요.':'학사일정 조회 전입니다.'}</p>`:!list.length?`<p class="sc-na sc-empty">${icon('calendar')}등록된 학교 일정이 없습니다.</p>`:`<ul class="sc-events">${shown.map(i=>{const e=state.events[i];return `<li><button class="sc-event" data-event="${i}" title="${esc(e.EVENT_NM)}"><time>${shortDate(e.AA_YMD)}</time><span>${esc(e.EVENT_NM)}</span></button></li>`;}).join('')}</ul>`;
+ const more=ready&&list.length>shown.length?`<button class="sc-more" data-school="${esc(code)}">${m}월 일정 ${list.length-shown.length}건 더 보기${icon('next')}</button>`:'';
+ const info=[tags,townOf(s),s.ORG_TELNO].filter(Boolean).map(esc).join(' · ');
+ const summary=`<div class="sc-summary">
+  <div class="sc-head"><div class="sc-title">
+   <h3 class="sc-name"><button class="text-button" data-school="${esc(code)}">${esc(s.SCHUL_NM)}</button><span class="badge ${cls}">${esc(s.SCHUL_KND_SC_NM)}</span></h3>
+   <p class="sc-sub">${info}</p>
+  </div><button class="icon-button" data-school="${esc(code)}" aria-label="${esc(s.SCHUL_NM)} 상세정보">${icon('next')}</button></div>
+  <dl class="sc-metrics m${metrics.length}">${metrics.join('')}</dl>
+ </div>`;
+ const grades=grade?`<div class="sc-sec"><p class="sc-sec-head">${grade.head}<small>${esc(grade.note)}</small></p>${gradeBars(grade)}</div>`:state.eventsLoaded&&!state.demo?`<div class="sc-sec"><p class="sc-sec-head">학년별 학급</p><p class="sc-na">${state.busy?'불러오는 중…':classCache.has(classKey(s))?'공개된 학급 정보가 없습니다.':'학급 정보를 불러오지 못했습니다.'}</p></div>`:'';
+ const schedule=state.eventsLoaded||state.demo?`<div class="sc-sec sc-schedule"><div class="sc-sec-head">${upcoming.length?'다가오는 일정':m+'월 일정'}${more}</div>${eventsBody}</div>`:'';
+ return `<article class="school-card k-${cls}"><div class="sc-content">${summary}${grades}${schedule}</div></article>`;
 }
 function schoolTable(sorted,withAlrimi,evCount,ready){return `<div class="table-wrap"><table><thead><tr><th>학교명</th><th>학교급</th><th class="num">학급 수</th>${withAlrimi?'<th class="num">학생 수</th><th class="num">교사 수</th>':''}<th class="num">학교 일정</th><th>설립</th><th>주소 · 관할</th><th>전화번호</th></tr></thead><tbody>${sorted.map(s=>`<tr><td><button class="text-button" data-school="${esc(s.SD_SCHUL_CODE)}">${esc(s.SCHUL_NM)}${icon('external')}</button></td><td><span class="badge ${color(s.SCHUL_KND_SC_NM)}">${esc(s.SCHUL_KND_SC_NM)}</span></td><td class="num">${fmt(classesOf(s))}</td>${withAlrimi?`<td class="num">${fmt(alrimiStats.get(s.SD_SCHUL_CODE)?.students)}</td><td class="num">${fmt(alrimiStats.get(s.SD_SCHUL_CODE)?.teachers)}</td>`:''}<td class="num">${state.failedSchools.has(s.SD_SCHUL_CODE)?'조회 실패':ready?fmt(evCount(s)):'—'}</td><td>${esc(s.FOND_SC_NM)}</td><td>${esc(s.ORG_RDNMA)}<small>${esc(s.JU_ORG_NM)}</small></td><td class="nowrap">${esc(s.ORG_TELNO||'—')}</td></tr>`).join('')}</tbody></table></div>`;}
 function schoolBoard(items){
@@ -455,8 +534,10 @@ function officesView(){
  const tiles=[['학교',fmt(nation.schools),'개교',rows.length+'개 시도교육청'],['학생',fmt(nation.students),'명',basis],['학급',fmt(nation.classes),'학급',basis],['교사',fmt(nation.teachers),'명',basis],['학급당 학생',dec(nation.perClass),'명',`교사 1인당 ${dec(nation.perTeacher)}명`],['소규모 학교',nation.smallRate==null?'—':(nation.smallRate*100).toFixed(1),'%',`학생 ${smallSchool}명 이하 초·중·고`]].map(([label,n,unit,note])=>kpiCell(label,n,unit,esc(note))).join('');
  // 학생 수 순위 막대(학교급별 누적). 막대 길이는 모든 시도가 같은 눈금이다.
  const byStudents=[...rows].sort((a,b)=>b.students-a.students),max=Math.max(1,...rows.map(r=>r.students));
- const bars=byStudents.map(r=>{let x=0;const segs=types.slice(1).map(t=>{const v=r.kinds[t];if(!v)return '';const w=v/max*100,el=`<rect class="bar-fill ${color(t)}" x="${x.toFixed(3)}%" width="${w.toFixed(3)}%" height="14" rx="2"><title>${esc(r.name)} · ${t} ${fmt(v)}명 (${pct(v,r.students)}%)</title></rect>`;x+=w;return el;}).join('');
-  return `<div class="sbar-row${r.code===state.loadedOffice&&!state.demo?' is-current':''}"><button class="text-button sbar-label" data-office="${r.code}" title="${esc(r.full)} 학교별 현황 보기">${esc(r.name)}</button><svg class="sbar-track" width="100%" height="14" role="img" aria-label="${esc(r.full+' 학생 '+fmt(r.students)+'명: '+types.slice(1).map(t=>t+' '+fmt(r.kinds[t])).join(', '))}">${segs}</svg><b class="bar-value">${fmt(r.students)}<small>명</small></b></div>`;}).join('');
+ const bars=byStudents.map(r=>{
+  const bar=stackedBar(r.full,'학생',r.students,'명',max,types.slice(1).map(t=>[t,r.kinds[t]]));
+  return `<div class="sbar-row${r.code===state.loadedOffice&&!state.demo?' is-current':''}"><button class="text-button sbar-label" data-office="${r.code}" title="${esc(r.full)} 학교별 현황 보기">${esc(r.name)}</button>${bar}<b class="bar-value">${fmt(r.students)}<small>명</small></b></div>`;
+ }).join('');
  const legend=`<ul class="strip-legend">${types.slice(1).map(t=>`<li><span class="swatch ${color(t)}"></span>${t} <b>${fmt(rows.reduce((a,r)=>a+r.kinds[t],0))}</b></li>`).join('')}</ul>`;
  const chart=chartCard({title:'시도교육청별 학생 수',caption:basis+' · 학교급별',body:legend+`<div class="sbars">${bars}</div>`,note:'시도 이름을 누르면 그 교육청의 학교별 현황으로 이동합니다.',wide:true});
  const key=state.officeSort,sorted=[...rows].sort((a,b)=>key==='name'?Object.keys(offices).indexOf(a.code)-Object.keys(offices).indexOf(b.code):(b[key]??-Infinity)-(a[key]??-Infinity)||0);
@@ -490,8 +571,10 @@ function compareData(){
 // 학교급 누적 가로막대(모든 지역 같은 눈금). 지역 이름을 누르면 그 지역의 한눈에 보기로 간다.
 function stackBars(rows,{value,part,unit,label}){
  const max=Math.max(1,...rows.map(value));
- return `<div class="sbars">${rows.map(r=>{let x=0;const total=value(r),segs=types.slice(1).map(t=>{const v=part(r,t);if(!v)return '';const w=v/max*100,el=`<rect class="bar-fill ${color(t)}" x="${x.toFixed(3)}%" width="${w.toFixed(3)}%" height="14" rx="2"><title>${esc(r.name)} · ${t} ${fmt(v)}${unit} (${pct(v,total)}%)</title></rect>`;x+=w;return el;}).join('');
-  return `<div class="sbar-row wide${r.name===state.loadedDistrict?' is-current':''}"><button type="button" class="text-button sbar-label" data-district="${esc(r.name)}" data-go="overview" title="${esc(r.name)} 한눈에 보기">${esc(r.name)}</button><svg class="sbar-track" width="100%" height="14" role="img" aria-label="${esc(r.name+' '+label+' '+fmt(total)+unit+': '+types.slice(1).map(t=>t+' '+fmt(part(r,t))).join(', '))}">${segs}</svg><b class="bar-value">${fmt(total)}<small>${unit}</small></b></div>`;}).join('')}</div>`;
+ return `<div class="sbars">${rows.map(r=>{
+  const total=value(r),bar=stackedBar(r.name,label,total,unit,max,types.slice(1).map(t=>[t,part(r,t)]));
+  return `<div class="sbar-row wide${r.name===state.loadedDistrict?' is-current':''}"><button type="button" class="text-button sbar-label" data-district="${esc(r.name)}" data-go="overview" title="${esc(r.name)} 한눈에 보기">${esc(r.name)}</button>${bar}<b class="bar-value">${fmt(total)}<small>${unit}</small></b></div>`;
+ }).join('')}</div>`;
 }
 const kindTotals=(rows,part)=>`<ul class="strip-legend">${types.slice(1).map(t=>`<li><span class="swatch ${color(t)}"></span>${t} <b>${fmt(rows.reduce((x,r)=>x+part(r,t),0))}</b></li>`).join('')}</ul>`;
 const regroupedDef=()=>{const g=cohortData?.byOffice[state.loadedOffice]?.regrouped||[];return g.length?`<dt>구 개편</dt><dd>${esc(g.join('·'))}의 입학 예정 인구는 개편 전 읍·면·동 인구를 새 구로 다시 묶은 값입니다.</dd>`:'';};
@@ -862,6 +945,7 @@ function renderBasis(){
  $('#cancel-load').hidden=!state.busy||state.loadingSchools||state.view==='offices';
 }
 function draw(){
+ $('#main').classList.toggle('calendar-page',state.view==='calendar');
  renderBasis();
  const officeView=state.view==='offices',overview=state.view==='overview',compare=state.view==='districts',map=state.view==='map';
  $('.scope').hidden=officeView;$('.status-row').hidden=officeView||(compare&&!state.busy);
@@ -884,20 +968,24 @@ function draw(){
  $('#search-clear').hidden=!state.query;
  $('#filter-summary').hidden=!state.query&&state.type==='전체';
  $('#filter-result').textContent=(state.type==='전체'?'전체 학교급':state.type)+(state.query?' · “'+state.query+'”':'')+' · '+(state.view==='schools'?fmt(items.length)+'개교':fmt(filtered.length)+'건');
- $('#types').innerHTML=types.map(t=>`<button class="chip ${state.type===t?'active':''}" data-type="${t}" aria-pressed="${state.type===t}">${t==='전체'?'':`<span class="swatch ${color(t)}"></span>`}${t}<span class="chip-count">${state.schools.filter(s=>t==='전체'||s.SCHUL_KND_SC_NM===t).length}</span></button>`).join('');
+ $('#types').innerHTML=types.map(t=>{
+  const count=state.schools.filter(s=>t==='전체'||s.SCHUL_KND_SC_NM===t).length;
+  const label=t==='전체'?t:`<span class="swatch ${color(t)}"></span><span class="type-name">${t}</span><span class="type-short" aria-hidden="true">${t==='특수학교'?'특수':t[0]}</span>`;
+  return `<button class="chip ${state.type===t?'active':''}" data-type="${t}" aria-pressed="${state.type===t}" aria-label="${t} ${count}개교">${label}<span class="chip-count">${count}</span></button>`;
+ }).join('');
  $('#month-title').textContent=`${state.month.getFullYear()}년 ${state.month.getMonth()+1}월`;
  const awaiting=!state.eventsLoaded&&!state.demo;
- $('#event-count').textContent=awaiting?'조회 전':state.busy&&state.eventsLoaded?'불러오는 중…':`${state.failures?'일부 학교 미조회 · ':''}조회된 일정 ${filtered.length}건 · 토요휴업일 제외`;
+ $('#event-count').textContent=awaiting?'조회 전':state.busy&&state.eventsLoaded?'불러오는 중…':`${state.failures?'일부 학교 미조회 · ':''}일정 ${fmt(filtered.length)}건 · 토요휴업일 제외`;
  if(state.view==='calendar'){
  const daily=new Map();for(const e of filtered){const list=daily.get(e.AA_YMD);if(list)list.push(e);else daily.set(e.AA_YMD,[e]);}
  const first=new Date(state.month); first.setDate(1-first.getDay());
  const cells=Math.ceil((state.month.getDay()+new Date(state.month.getFullYear(),state.month.getMonth()+1,0).getDate())/7)*7;
- $('#calendar').innerHTML=(awaiting?'<div class="calendar-prompt"><div>'+icon('calendar')+'<strong>어느 지역의 일정을 살펴볼까요?</strong><p>위에서 관할 지역을 선택하면 이번 달 일정이 표시됩니다.</p><button type="button" class="button primary" data-load-all>전체 지역 일정·학급 불러오기</button></div></div>':'')+'<div class="weekdays">'+['일','월','화','수','목','금','토'].map(d=>`<span>${d}</span>`).join('')+'</div><div class="calendar-grid">'+Array.from({length:cells},(_,i)=>{const d=new Date(first);d.setDate(first.getDate()+i);const ds=ymd(d);const current=d.getMonth()===state.month.getMonth();const entries=current?(daily.get(ds)||[]):[],today=ds===ymd(now)?' today':'';
-  // 일정이 있는 날의 숫자는 버튼이라 키보드·보조기기로도 그 날 일정을 연다. 모바일에서는 건수 배지와 학교급 점만 보인다.
-  const date=entries.length?`<button type="button" class="date${today}" data-day="${ds}" aria-label="${d.getMonth()+1}월 ${d.getDate()}일 일정 ${entries.length}건 보기">${d.getDate()}</button>`:`<span class="date${today}">${d.getDate()}</span>`;
-  const dots=entries.length?`<span class="day-dots" aria-hidden="true">${[...new Set(entries.map(e=>color(e.SCHUL_KND_SC_NM)))].map(c=>`<i class="swatch ${c}"></i>`).join('')}</span>`:'';
-  return `<div class="day ${current?'':'outside'}"${entries.length?` data-date="${ds}"`:''}>${date}${entries.length?`<span class="day-count" aria-hidden="true">${entries.length}</span>`:''}${dots}${entries.slice(0,3).map(eventButton).join('')}${entries.length>3?`<button class="more" data-day="${ds}">+${entries.length-3}건 더 보기</button>`:''}</div>`;}).join('')+'</div>';
- $('#event-list').innerHTML=state.eventsLoaded||state.demo?eventTable(filtered,true):'<div class="empty">'+icon('calendar')+'<strong>어느 지역의 일정을 살펴볼까요?</strong><p>위에서 관할 지역을 선택하거나 전체 지역 일정을 조회하세요.</p><button type="button" class="button primary" data-load-all>전체 지역 일정·학급 불러오기</button></div>';
+ $('#calendar').innerHTML=(awaiting?'<div class="calendar-prompt"><div>'+icon('calendar')+'<strong>어느 지역의 일정을 살펴볼까요?</strong><p>위에서 관할 지역을 선택하면 이번 달 일정이 표시됩니다.</p><button type="button" class="button primary" data-load-all>전체 지역 일정·학급 불러오기</button></div></div>':'')+'<div class="weekdays">'+['일','월','화','수','목','금','토'].map(d=>`<span>${d}</span>`).join('')+'</div><div class="calendar-grid">'+Array.from({length:cells},(_,i)=>{
+  const d=new Date(first);d.setDate(first.getDate()+i);
+  const current=d.getMonth()===state.month.getMonth();
+  return calendarDay(d,current,current?daily.get(ymd(d))||[]:[]);
+ }).join('')+'</div>';
+ $('#event-list').innerHTML=!state.list?'':awaiting?'<div class="empty">'+icon('calendar')+'<strong>어느 지역의 일정을 살펴볼까요?</strong><p>위에서 관할 지역을 선택하거나 전체 지역 일정을 조회하세요.</p><button type="button" class="button primary" data-load-all>전체 지역 일정·학급 불러오기</button></div>':daily.size?scheduleList(daily):eventTable([],true);
  $('#calendar').classList.toggle('awaiting',!state.eventsLoaded&&!state.demo);
  $('#calendar').hidden=state.list;$('#event-list').hidden=!state.list;
  for(const [id,on] of [['#grid-btn',!state.list],['#list-btn',state.list]]){$(id).classList.toggle('selected',on);$(id).setAttribute('aria-pressed',String(on));}
@@ -1032,7 +1120,10 @@ $('#school-sort').onchange=e=>{state.schoolSort=e.target.value;try{localStorage.
 $('#export').onclick=download;
 for(const [id,delta] of [['prev',-1],['next',1],['today',0]])$('#'+id).onclick=()=>{state.month=delta?new Date(state.month.getFullYear(),state.month.getMonth()+delta,1):new Date(now.getFullYear(),now.getMonth(),1);if(!state.eventsLoaded&&!state.loadedDistrict&&!state.demo)render();else loadEvents();};
 $('#grid-btn').onclick=()=>{state.list=false;render();};$('#list-btn').onclick=()=>{state.list=true;render();};
-function dayDetail(ds){showDetail(`<p class="eyebrow">날짜별 일정</p><h2 id="detail-title" tabindex="-1">${pretty(ds)} 일정</h2>${eventTable(events().filter(x=>x.AA_YMD===ds))}`);}
+function dayDetail(ds){
+ const items=events().filter(e=>e.AA_YMD===ds);
+ showDetail(`<p class="eyebrow">날짜별 일정 · ${fmt(items.length)}건</p><h2 id="detail-title" tabindex="-1">${pretty(ds)} 일정</h2>${dailyEvents(items,eventIndices())}`);
+}
 // 정렬 머리글은 글자(버튼)뿐 아니라 칸 어디를 눌러도 정렬되게 하고, 정렬 뒤에는 다시 그린 머리글로 포커스를 되돌린다(키보드 사용자가 표 밖으로 튕기지 않게).
 const refocus=sel=>document.querySelector(sel)?.focus();
 document.addEventListener('click',async e=>{

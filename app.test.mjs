@@ -19,6 +19,24 @@ function app(fetcher=async()=>({ok:true,json:async()=>({rows:[]})})){
 }
 const ok=rows=>({ok:true,json:async()=>({rows})});
 
+test('도넛의 작은 학교급도 구분 틈 때문에 사라지지 않는다',()=>{
+ const a=app();
+ const html=a.run("donutChart([{t:'초등학교',cls:'elementary',n:999},{t:'특수학교',cls:'special',n:1}],1000)");
+ const lengths=[...html.matchAll(/stroke-dasharray="([\d.]+) /g)].map(m=>Number(m[1]));
+ assert.equal(lengths.length,2);
+ assert.ok(lengths[1]>0&&lengths[1]<lengths[0]);
+ assert.match(html,/특수학교 1개교 \(0\.1%\)/);
+});
+
+test('누적 막대의 전체 길이는 공통 최댓값, 각 학교급의 폭은 지역 합계를 기준으로 한다',()=>{
+ const a=app();
+ const html=a.run("stackedBar('고성군','학교',20,'개교',80,[['초등학교',15],['중학교',5]])");
+ const widths=[...html.matchAll(/width="([\d.]+)%"/g)].map(m=>Number(m[1]));
+ assert.deepEqual(widths,[25,75,25]);
+ const empty=a.run("stackedBar('고성군','학생',0,'명',1,[['초등학교',0]])");
+ assert.doesNotMatch(empty,/NaN|Infinity|<rect/);
+});
+
 test('새로고침은 일정과 학급의 메모리 캐시를 모두 갱신한다',async()=>{
  const calls=[];
  const a=app(async url=>{calls.push(url);return ok(url.startsWith('api/classInfo')?[{GRADE:'1',CLASS_NM:'1'},{GRADE:'2',CLASS_NM:'1'}]:[{...school,AA_YMD:'20261110',EVENT_NM:'새 일정'}]);});
@@ -163,4 +181,46 @@ test('왼쪽 메뉴는 화면 이름표(viewText)와 같은 화면을 같은 순
  assert.equal(groups.join(),labels.join());assert.equal(groups.length,2);
  // Worker의 CSP(style-src 'self')에서는 인라인 style이 걸러진다.
  assert.doesNotMatch(html,/\sstyle=/);
+});
+
+test('학교 카드의 특수학교 과정별 막대는 두 줄에서 같은 눈금을 쓰고 0명은 비워 둔다',()=>{
+ const a=app();
+ const html=a.run("gradeBars({head:'학년별 학생 수',unit:'students',bars:[0,2,6,8,1,2,3,4].map((value,i)=>({label:'과정'+i,value,title:'과정'+i}))})");
+ const rows=html.split('class="gbar-row"').slice(1);
+ assert.equal(rows.length,2);
+ const heights=rows.map(row=>[...row.matchAll(/<svg [^>]*height="([\d.]+)%"/g)].map(m=>Number(m[1])));
+ assert.deepEqual(heights,[[0,25,75,100],[12.5,25,37.5,50]]);
+ assert.match(html,/과정0 0명/);
+});
+
+test('학생 공시가 없는 학교 카드에는 학년별 학급 편성 수와 단위를 표시한다',()=>{
+ const a=app();
+ a.run("classCache.set(classKey(school),summarizeClasses([{GRADE:'1',CLASS_NM:'1'},{GRADE:'1',CLASS_NM:'2'},{GRADE:'2',CLASS_NM:'1'}]))");
+ const html=a.run("schoolCard(school,new Map(),false)");
+ assert.match(html,/학년별 학급 1학년 2학급, 2학년 1학급/);
+});
+
+test('월간 달력에서는 학교명을 줄이고 원래 일정 번호와 전체 이름을 유지한다',()=>{
+ const a=app();
+ a.state.events=['토요휴업일','졸업식','운동회','입학식','학부모 상담'].map(EVENT_NM=>({...school,AA_YMD:'20261207',EVENT_NM}));
+ const html=a.run("calendarDay(new Date(2026,11,7),true,events())");
+ assert.equal((html.match(/class="event"/g)||[]).length,3);
+ assert.match(html,/data-event="1"/);
+ assert.match(html,/<b>테스트초<\/b>/);
+ assert.match(html,/aria-label="테스트초등학교 · 졸업식"/);
+ assert.match(html,/12월 7일 일정 1건 더 보기/);
+ assert.doesNotMatch(html,/토요휴업일/);
+});
+
+test('날짜별 일정 목록은 날짜를 한 번만 표시하고 같은 날의 필터 결과를 모두 연결한다',()=>{
+ const a=app();
+ a.state.events=['다른 일정','입학식','입학 안내 <1학년>'].map(EVENT_NM=>({...school,AA_YMD:'20261207',EVENT_NM}));
+ a.state.query='입학';
+ const html=a.run("scheduleList(new Map([['20261207',events()]]))");
+ assert.equal((html.match(/<time /g)||[]).length,1);
+ assert.match(html,/2건/);
+ assert.match(html,/data-event="1"/);
+ assert.match(html,/data-event="2"/);
+ assert.match(html,/입학 안내 &lt;1학년&gt;/);
+ assert.doesNotMatch(html,/다른 일정/);
 });

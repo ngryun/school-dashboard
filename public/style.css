@@ -9,18 +9,15 @@
      AA(4.5:1)를 넘겨야 하고, muted는 faint와 간격을 두기 위해 seolak_club의 #5f6b7d보다 한 단계 어둡게 잡았다. */
   --ink:#1c2431;--ink-2:#394355;--muted:#566276;--faint:#68738a;
   --line:#dfe3ee;--line-soft:#e9edf4;--line-2:#cdd4e1;
-  /* 파란 강조색은 메뉴·버튼·선택 같은 화면 조작에만 쓴다. 중학교 데이터 색(#3a7be0)과 거의 같아(정상 시각 ΔE 4.3)
-     차트 안에는 들이지 않는다 — 단일 계열 차트는 슬레이트(--data), 학교급은 아래 4색. */
+  /* 조작 요소는 파란색, 단일 계열은 청회색, 학교급은 아래 네 색을 쓴다. */
   --accent:#1f6feb;--accent-hover:#1559be;--accent-soft:#e8f1fe;--accent-ink:#1559be;
-  /* 단일 계열 3단(슬레이트). data-2는 '기타'·국립처럼 덜 중요한 조각에 쓰이므로 흰 바탕 3.5:1을 지키고,
-     가장 밝은 data-3(사립·주말)은 1.5:1이라 data-2 색 1px 테두리를 둘러 바탕과 구분한다. */
-  --data:#475467;--data-2:#7f8a9c;--data-3:#d0d5dd;--data-track:#edf0f4;
+  --data:#5875ab;--data-2:#7b879d;--data-3:#d4dce9;--data-track:#eef2f8;
   --sun:#c43a32;--sat:#2f6fd6;--good:#2e7d32;
-  /* 학교급 색: dataviz 검증기 통과(인접 CVD ΔE 12.8, 정상 시각 19.2, 모두 3:1 이상). */
-  --el:#1e9b6b;--el-ink:#137452;--el-soft:#e3f5ed;
-  --mi:#3a7be0;--mi-ink:#255fc0;--mi-soft:#e8f0fd;
-  --hi:#d9518f;--hi-ink:#b03a72;--hi-soft:#fceaf2;
-  --sp:#c47c14;--sp-ink:#8f5a0b;--sp-soft:#fcf1e0;
+  /* 차트·지도·범례에서 같은 학교급은 같은 색으로 표시한다. 흰 바탕 대비는 모두 3:1 이상. */
+  --el:#13947f;--el-ink:#106c5e;--el-soft:#e2f5f0;
+  --mi:#4c63d0;--mi-ink:#384fb5;--mi-soft:#ebefff;
+  --hi:#bc527e;--hi-ink:#a03964;--hi-soft:#fcebf2;
+  --sp:#b0830e;--sp-ink:#805d0c;--sp-soft:#fcf3dc;
   --danger:#c62828;--warn-ink:#8a5a12;--warn-soft:#fff8e1;
   --r:12px;--r-s:10px;
   --shadow:0 6px 20px rgba(9,30,66,.06);--shadow-hover:0 12px 30px rgba(9,30,66,.10);--shadow-l:0 30px 80px rgba(9,30,66,.25);
@@ -186,30 +183,26 @@ progress::-moz-progress-bar{background:var(--accent)}
 .banner p{margin:2px 0 0;font-size:12.5px;color:var(--muted);line-height:1.6}
 .banner .button{white-space:nowrap}
 /* donut */
-.donut{display:flex;align-items:center;gap:16px;min-width:0}
-.donut svg{flex:none;width:136px;height:136px}
-.donut-seg{fill:none;stroke-linecap:butt;transition:stroke-width .15s,opacity .15s;cursor:default}
-.donut:hover .donut-seg{opacity:.55}
-.donut .donut-seg:hover{opacity:1;stroke-width:22}
-.donut-track{fill:none;stroke:var(--line)}
-.donut-value{font-size:26px;font-weight:800;fill:var(--ink);letter-spacing:-.8px}
-.donut-sub{font-size:11px;font-weight:600;fill:var(--muted);letter-spacing:.3px}
+.donut svg{display:block;width:160px;height:160px}
+.donut-seg{fill:none;stroke-width:15;transition:stroke-width .16s,opacity .16s}
 .donut-seg.elementary{stroke:var(--el)}.donut-seg.middle{stroke:var(--mi)}.donut-seg.high{stroke:var(--hi)}.donut-seg.special{stroke:var(--sp)}
-.donut-seg.accent{stroke:var(--data)}.donut-seg.accent-2{stroke:var(--data-2)}.donut-seg.accent-3{stroke:var(--data-3)}.donut-seg.neutral{stroke:var(--data-3)}
-.legend-list{list-style:none;margin:0;padding:0;display:grid;gap:7px;flex:1;min-width:0}
-.legend-list li{display:grid;grid-template-columns:10px 1fr auto auto;align-items:center;gap:8px;font-size:13px;color:var(--ink-2)}
-.legend-list li.is-zero{color:var(--muted)}
-.legend-list li.is-zero b{color:var(--muted);font-weight:600}
-.legend-list li.is-zero .swatch{opacity:.45}
-.legend-list b{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
-.legend-list small{font-size:11.5px;color:var(--faint);min-width:36px;text-align:right;font-variant-numeric:tabular-nums}
-.lg-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.swatch{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none;background:var(--line-2)}
+.donut text{pointer-events:none;font-variant-numeric:tabular-nums}
+.donut-value{font-size:32px;font-weight:750;fill:var(--ink);letter-spacing:-1px}
+.donut-sub{font-size:13px;font-weight:550;fill:var(--muted)}
+.donut-detail{display:none}
+.donut-detail .donut-value{font-size:25px}
+@media(hover:hover){
+  .donut:has(.donut-seg:hover) .donut-total{display:none}
+  .donut:has(.donut-seg:hover) .donut-seg:not(:hover){opacity:.38}
+  .donut-seg:hover{stroke-width:19}
+  .donut-seg:hover+.donut-detail{display:inline}
+}
+.swatch{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none;background:var(--line-2)}
 .swatch.elementary{background:var(--el)}.swatch.middle{background:var(--mi)}.swatch.high{background:var(--hi)}.swatch.special{background:var(--sp)}
 .swatch.accent{background:var(--data)}.swatch.accent-2{background:var(--data-2)}.swatch.accent-3{background:var(--data-3)}.swatch.neutral{background:var(--data-3)}
 .swatch.neutral,.swatch.accent-3{box-shadow:inset 0 0 0 1px var(--data-2)}
 /* 학교급별 현황: 도넛 + 규모 표 */
-.kind-split{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:22px}
+.kind-split{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:24px}
 .mini-table{min-width:340px;font-size:13px}
 .mini-table th{background:none;padding:0 6px 8px;font-size:11.5px;color:var(--faint);border-bottom:1px solid var(--line)}
 .mini-table td{padding:8px 6px;border-bottom:1px solid var(--line-soft);color:var(--ink-2)}
@@ -219,50 +212,69 @@ progress::-moz-progress-bar{background:var(--accent)}
 .mini-table td:first-child .swatch{margin-right:8px;vertical-align:-1px}
 .mini-table th small{display:block;margin-top:1px;font-weight:500}
 .mini-table td.num small{display:block;margin:1px 0 0;font-size:11px;font-weight:500;color:var(--faint)}
-.mini-table tbody tr:hover td{background:none}
+.mini-table tbody td:nth-child(2){font-weight:700;color:var(--ink)}
+.mini-table tbody tr:hover td{background:var(--surface-2)}
 .mini-table tr.is-zero td{color:var(--faint)}
 .mini-table tfoot td{border-top:1px solid var(--line-2);border-bottom:0;font-weight:750;color:var(--ink)}
 .mini-table tfoot td small{font-weight:500;color:var(--muted)}
 /* horizontal bars */
-.bars{display:grid;gap:9px}
-.bar-row{display:grid;grid-template-columns:minmax(72px,34%) 1fr auto;align-items:center;gap:10px;font-size:13px;color:var(--ink-2)}
-.bar-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bar-label small{margin-left:8px;font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums}
-.bar-track{display:block;width:100%;height:8px}
-.bar-fill{fill:var(--data);transition:width .35s ease}
+.bars{display:grid;gap:11px;align-content:start}
+/* 같은 눈금의 막대는 숫자 자릿수에 관계없이 그리는 폭도 같아야 한다. */
+.bar-row{display:grid;grid-template-columns:minmax(0,35%) minmax(0,1fr) 64px;align-items:center;gap:10px;font-size:13px;color:var(--ink-2)}
+.sub-block .bar-row{grid-template-columns:84px minmax(0,1fr) 58px}
+.bar-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.bar-track{display:block;width:100%;height:9px;border-radius:5px;background:var(--data-track)}
+.bar-fill{fill:var(--data)}
 .bar-fill.elementary{fill:var(--el)}.bar-fill.middle{fill:var(--mi)}.bar-fill.high{fill:var(--hi)}.bar-fill.special{fill:var(--sp)}
 .bar-fill.neutral{fill:var(--data-2)}
 .bar-row:hover .bar-fill{filter:brightness(.92)}
 .bar-value{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;min-width:38px;text-align:right}
-.bar-value small{font-weight:500;color:var(--faint);margin-left:2px}
+.bar-value small{font-size:11.5px;font-weight:500;color:var(--faint);margin-left:2px}
 .bars.cols-2{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}
-.bar-axis{stroke:var(--line-2);stroke-width:1}
 .bar-row.is-muted{color:var(--muted)}.bar-row.is-muted .bar-value{color:var(--muted);font-weight:600}
 .strip{margin-top:2px}.strip svg{display:block;border-radius:3px;background:var(--surface-2)}
 .strip-seg.accent{fill:var(--data)}.strip-seg.accent-2{fill:var(--data-2)}.strip-seg.neutral{fill:var(--data-3);stroke:var(--data-2);stroke-width:1}
 .strip-legend{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--muted)}
 .strip .strip-legend{margin-top:8px}
-.strip-legend li{display:inline-flex;align-items:center;gap:6px}.strip-legend b{color:var(--ink-2);font-weight:650}
+.strip-legend li{display:inline-flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}.strip-legend b{color:var(--ink-2);font-weight:650}
 .strip-legend small{font-size:11.5px;color:var(--faint)}
 .strip-legend li.is-zero{opacity:.45}
 .kind-split+.sub-block{padding-top:12px;border-top:1px solid var(--line-soft)}
 /* 초등 입학 예정: 왼쪽 요약 수치 + 오른쪽 입학 연도별 막대 */
-.cohort-split{display:grid;grid-template-columns:minmax(200px,280px) minmax(0,1fr);gap:16px 36px;align-items:start}
-.cohort-split .bar-row{grid-template-columns:150px minmax(0,1fr) auto}
-.cohort-split .bar-value{min-width:72px}
+.cohort-split{display:grid;grid-template-columns:minmax(240px,28%) minmax(0,1fr);gap:24px 32px;align-items:center}
+.cohort-years{list-style:none;padding:26px 0 0;margin:0;display:flex;font-size:13px;font-variant-numeric:tabular-nums}
+.cohort-years li{display:flex;flex:1;min-width:0;flex-direction:column-reverse;text-align:center}
+.cohort-year{padding-top:8px;color:var(--ink-2);font-weight:600}
+.cohort-year small{display:block;font-weight:500;font-size:11.5px;color:var(--muted)}
+.cohort-plot{position:relative;display:flex;flex-direction:column-reverse;align-items:center;height:106px;border-bottom:1px solid var(--line)}
+.cohort-plot b{order:1;flex:none;white-space:nowrap;margin-bottom:5px}
+.cohort-plot small{margin-left:2px;color:var(--faint);font-weight:500}
+.cohort-plot svg{flex:none;display:block;fill:var(--data);max-width:48px;border-radius:5px 5px 0 0}
+.cohort-years li:first-child svg{fill:var(--data-2)}
+.cohort-years li:hover svg{filter:brightness(.88)}
 .cohort-stat{min-width:0}
+.chart-card:has(.cohort-split) footer{max-width:none;padding-top:12px;border-top:1px solid var(--line-soft)}
 .cohort-stat strong{display:block;margin-top:6px;font-size:26px;font-weight:800;letter-spacing:-.8px;line-height:1.15;color:var(--ink);font-variant-numeric:tabular-nums}
 .cohort-stat strong small{font-size:13px;font-weight:600;color:var(--faint);letter-spacing:0}
 .cohort-stat .defs{margin-top:12px;padding-top:12px;border-top:1px solid var(--line-soft)}
 .cohort-stat .defs b{color:var(--ink-2);font-weight:700;font-variant-numeric:tabular-nums}
-@container (max-width:620px){.cohort-split{grid-template-columns:minmax(0,1fr)}}
+@container (width > 620px){.cohort-plot svg{width:52%}}
+@container (max-width:860px){.cohort-split{grid-template-columns:minmax(0,1fr)}}
+@container (max-width:620px){
+  .cohort-years{display:grid;gap:10px;padding:0}
+  .cohort-years li{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:8px;text-align:left}
+  .cohort-year{display:flex;align-items:center;gap:7px;padding:0}
+  .cohort-plot{display:block;height:9px;margin-right:70px;border:0;border-radius:5px;background:var(--data-track)}
+  .cohort-plot b{position:absolute;left:100%;top:50%;transform:translateY(-50%);text-align:right;width:70px;margin:0}
+  .cohort-plot svg{max-width:none;height:100%;border-radius:5px}
+}
 .daystrip{margin-top:4px;padding-top:12px;border-top:1px solid var(--line-soft)}
 .daystrip svg{display:block}
 .day-col{fill:var(--data);opacity:.7}.day-col.weekend{fill:var(--data-3);opacity:1;stroke:var(--data-2);stroke-width:1}.day-col.is-max{opacity:1;fill:var(--ink)}
 .daystrip-axis{display:flex;justify-content:space-between;font-size:11px;color:var(--faint);margin-top:4px}
 .chart-card footer .swatch{vertical-align:-1px;margin:0 2px 0 8px}
-.sub-block{display:grid;gap:9px}
-.sub-block+.sub-block{padding-top:12px;border-top:1px solid var(--line-soft)}
+.sub-block{display:grid;gap:12px}
+.sub-block+.sub-block{padding-top:16px;border-top:1px solid var(--line-soft)}
 .sub-head{margin:0;font-size:12px;font-weight:700;color:var(--ink-2)}
 .sub-head small{margin-left:4px;font-size:11.5px;font-weight:500;color:var(--faint)}
 .bars+.sub-head{padding-top:12px;border-top:1px solid var(--line-soft)}
@@ -303,8 +315,8 @@ progress::-moz-progress-bar{background:var(--accent)}
 .agenda-item .swatch{width:8px;height:8px;border-radius:2px}
 .agenda-item b{flex:none;max-width:48%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650;color:var(--ink)}
 .agenda-item span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@container (max-width:620px){.kind-split{gap:16px}.kind-split .donut svg{width:116px;height:116px}}
-@container (max-width:340px){.donut{gap:12px}.donut svg{width:108px;height:108px}.legend-list li{gap:6px}.legend-list small{min-width:32px}}
+@container (max-width:620px){.kind-split{gap:16px}.donut svg{width:132px;height:132px}}
+@container (max-width:540px){.kind-split{grid-template-columns:minmax(0,1fr);justify-items:center}.kind-split .table-wrap{width:100%}}
 
 /* ===== 학사일정·학교별 현황 공통 카드 ===== */
 .surface{overflow:hidden}
@@ -324,45 +336,99 @@ progress::-moz-progress-bar{background:var(--accent)}
 .search input{background:transparent;border:0;border-radius:0;padding:8px 0;font-size:14px;min-height:36px;color:var(--ink)}
 .search input:focus-visible{outline:none}
 .search input::placeholder{color:var(--faint)}
-.calendar-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px 12px}
-.month-control{display:flex;align-items:center;gap:6px}
+/* 학사일정은 날짜가 바로 보이도록 조회 조건을 짧게 모은다. */
+.calendar-page #subtitle,.calendar-page #data-basis{display:none}
+.calendar-page .district-button{border-radius:7px;border-color:transparent;padding-inline:9px;box-shadow:none}
+.calendar-page .district-button:not(:disabled):hover{background:var(--surface-3);color:var(--ink)}
+.calendar-page .district-button.active{background:var(--accent-soft);color:var(--accent-ink)}
+.calendar-page .chip-count,.calendar-page :is(.district-button,.chip).active .chip-count{background:none;padding:0;font-weight:500}
+.type-short{display:none}
+.calendar-page .district-button.active .chip-count{color:inherit}
+.calendar-page .district-button.active{box-shadow:inset 0 0 0 1px #ccdefa}
+.calendar-page .status-row{margin-top:10px;padding-top:10px}
+.calendar-page .notice{font-size:12px}
+.calendar-page .chip .swatch{border-radius:50%}
+.calendar-page .chip{border-radius:7px}
+.calendar-page .chip.active{border-color:transparent}
+@media(min-width:761px){
+ .calendar-page .page{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:10px;padding-top:16px;padding-bottom:12px}
+ .calendar-page .page-heading,.calendar-page .scope{display:contents}
+ .calendar-page #export{grid-area:1/3}
+ .calendar-page .scope-office{grid-area:1/2}
+ .calendar-page .scope-office select{max-width:230px}
+ .calendar-page .district-field,.calendar-page .status-row,.calendar-page progress{grid-column:1/-1}
+ .calendar-page .district-field{margin-top:14px}
+ .calendar-page .scope-label{min-width:fit-content}
+ .calendar-page #districts{gap:4px}
+ .calendar-page .district-button{background:var(--surface-2)}
+ .calendar-page .district-button.active{background:var(--accent-soft)}
+ .calendar-page progress{margin-bottom:-12px}
+}
+.calendar-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 20px}
+.month-control{display:flex;align-items:center;gap:3px}
+.month-control .icon-button{border:0}
+.month-control #today{margin-left:6px}
+#event-count{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.calendar-toolbar .segmented button{display:flex;align-items:center;justify-content:center;gap:6px}
 h2{font-size:21px;font-weight:800;letter-spacing:-.6px;margin:0 12px 0 0;font-variant-numeric:tabular-nums}
 .segmented{display:flex;background:var(--surface-3);border:1px solid var(--line-soft);padding:3px;border-radius:10px}
 .segmented button{border:0;background:none;padding:5px 14px;font-size:13px;font-weight:600;border-radius:7px;color:var(--muted)}
 .segmented .selected{background:#fff;color:var(--accent-ink);box-shadow:0 1px 3px rgba(9,30,66,.14);font-weight:750}
-.legend{display:flex;flex-wrap:wrap;align-items:center;gap:14px;font-size:12.5px;font-weight:500;color:var(--ink-2);padding:0 20px 14px}
-.legend span:not(.legend-end)::before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;background:var(--faint);vertical-align:1px}
-.legend-end{margin-left:auto;font-weight:400;color:var(--muted)}
-.legend .elementary::before{background:var(--el)!important}.legend .middle::before{background:var(--mi)!important}.legend .high::before{background:var(--hi)!important}.legend .special::before{background:var(--sp)!important}
 
-/* calendar */
-#calendar{position:relative}
+/* 월간 달력 */
+#calendar{position:relative;container-type:inline-size}
 .weekdays,.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
-.weekdays{background:var(--surface-2);border-top:1px solid var(--line-soft);border-bottom:1px solid var(--line-soft);text-align:center;font-size:12.5px;font-weight:700;color:var(--muted);padding:9px 0}
+.weekdays{background:var(--surface-2);border-block:1px solid var(--line-soft);font-size:12.5px;font-weight:650;color:var(--muted);padding:9px 0}
+.weekdays span{padding-left:17px}
 .weekdays span:first-child{color:var(--sun)}.weekdays span:last-child{color:var(--sat)}
-.day{position:relative;min-height:132px;border-right:1px solid var(--line-soft);border-bottom:1px solid var(--line-soft);padding:8px 7px 6px;min-width:0}
+.day{min-height:108px;border-right:1px solid var(--line-soft);border-bottom:1px solid var(--line-soft);padding:8px 7px 10px;min-width:0}
 .day:nth-child(7n){border-right:0}
 .calendar-grid .day:nth-last-child(-n+7){border-bottom:0}
 .day:nth-child(7n+1),.day:nth-child(7n){background:#fbfcfe}
-.day.outside{background:#f6f8fb}
-.day.outside .date{color:var(--faint)}
-.day:has(.today){background:#f4f8ff}
-.date{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;font-size:13px;font-weight:650;color:var(--ink-2);margin:0 0 4px;font-variant-numeric:tabular-nums}
+.day.outside{background:var(--surface-2)}
+.day-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+.date{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;font-size:14px;font-weight:650;color:var(--ink-2);font-variant-numeric:tabular-nums}
 .day:nth-child(7n+1) .date{color:var(--sun)}.day:nth-child(7n) .date{color:var(--sat)}
-.date.today{background:var(--accent);color:#fff!important;box-shadow:0 0 0 3px var(--accent-soft)}
+.calendar-grid .day.outside .date{color:var(--faint);font-weight:400}
 .day[data-date]{cursor:pointer}
-.day[data-date]:hover{background:#f5f8fd}
-/* 일정이 있는 날의 숫자는 버튼이라 키보드로도 그 날 일정을 열 수 있다(모바일에서는 유일한 진입로). */
-button.date{border:0;background:none;padding:0;cursor:pointer}
-button.date:not(.today):hover{background:var(--accent-soft)}
+.day[data-date]:hover{background:#f7faff}
+.day:has([aria-current="date"]){background:#f4f8ff}
+button.date{border:0;background:none;padding:0}
+button.date:hover{background:var(--accent-soft)}
+.calendar-grid .day .date[aria-current="date"]{color:white;background:var(--accent)}
 .day-count,.day-dots{display:none}
-.event{display:block;width:100%;border:0;border-left:3px solid var(--el);background:var(--el-soft);color:var(--el-ink);font-size:12px;font-weight:550;text-align:left;border-radius:5px;padding:5px 7px;margin:3px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4;transition:filter .1s}
-.event.middle{border-color:var(--mi);background:var(--mi-soft);color:var(--mi-ink)}
-.event.high{border-color:var(--hi);background:var(--hi-soft);color:var(--hi-ink)}
-.event.special{border-color:var(--sp);background:var(--sp-soft);color:var(--sp-ink)}
-.event:hover{filter:brightness(.94)}
-.more{background:none;border:0;font-size:12px;font-weight:650;color:var(--muted);padding:3px 6px;border-radius:5px}
-.more:hover{background:var(--surface-2);color:var(--ink-2)}
+.event,.more{background:none;border:0;border-radius:5px;line-height:1.45;font-size:12px}
+.event{display:flex;align-items:center;gap:6px;width:100%;min-width:0;padding:4px 5px;text-align:left;color:var(--ink-2)}
+.event .swatch{width:7px;height:7px}
+.event b,.event span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.event b{flex:none;max-width:44%;font-weight:650;color:var(--ink)}
+.event span{font-weight:450}
+.more{padding:3px 6px;font-weight:650;color:var(--accent-ink);font-variant-numeric:tabular-nums}
+.event:hover,.more:hover{background:var(--accent-soft);color:var(--accent-ink)}
+/* 태블릿에서는 행사명을 한 줄 더 써서 학교명과 각각 읽을 수 있게 한다. */
+@media screen and (min-width:761px){
+ @container (max-width:960px){
+  .day{padding-inline:4px}
+  .weekdays span{padding-left:14px}
+  .event{display:grid;grid-template-columns:7px minmax(0,1fr);gap:1px 5px;padding:4px}
+  .event b{max-width:none;font-size:11.5px}
+  .event span{grid-column:1/-1}
+  .more{padding-inline:3px}
+ }
+}
+/* 날짜별로 묶은 일정 목록과 하루 상세창 */
+.schedule-day{display:grid;grid-template-columns:132px minmax(0,1fr);gap:16px;padding:8px 22px;border-top:1px solid var(--line)}
+.schedule-day h3{font-size:15px;margin:0;padding-top:10px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.schedule-day time[aria-current]{color:var(--accent-ink)}
+.schedule-day h3 small{margin-left:10px;font-size:12px;font-weight:500;color:var(--muted)}
+.daily-events{list-style:none;margin:0;padding:0;min-width:0}
+.daily-events li{display:grid;grid-template-columns:minmax(160px,28%) minmax(0,1fr);gap:12px;align-items:baseline;margin:0;padding:10px 0}
+.daily-events li+li{border-top:1px solid var(--line-soft)}
+.daily-events .text-button{min-width:0;gap:9px;overflow-wrap:anywhere;justify-self:start}
+.daily-events .daily-school{font-weight:550;color:var(--muted)}
+.daily-events .daily-title{width:100%;justify-content:space-between}
+.daily-title .i{color:var(--faint)}
+.daily-events .text-button:hover{color:var(--accent-ink)}
 .awaiting .weekdays,.awaiting .calendar-grid{opacity:.4;pointer-events:none}
 .calendar-prompt{position:absolute;inset:0;z-index:2;display:grid;place-items:center;padding:24px}
 .calendar-prompt>div{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow-hover);padding:26px 28px 24px;text-align:center;max-width:380px}
@@ -411,49 +477,74 @@ td small{display:block;color:var(--muted);margin-top:3px;font-size:12px}
 .group-head h3{margin:0;font-size:16px;font-weight:800;letter-spacing:-.3px}
 .group-head small{margin-left:6px;font-size:12.5px;color:var(--muted)}
 .group-head small b{color:var(--ink-2);font-weight:700;font-variant-numeric:tabular-nums}
-.school-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(310px,100%),1fr));gap:12px}
-.school-card{--k:var(--data);--k-ink:var(--ink-2);position:relative;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:17px 18px 14px;display:flex;flex-direction:column;gap:14px;min-width:0;box-shadow:var(--shadow);transition:border-color .15s,box-shadow .15s}
-.school-card::before{content:"";position:absolute;top:-1px;left:18px;width:36px;height:3px;border-radius:0 0 3px 3px;background:var(--k)}
+/* 마지막 줄의 카드도 남은 너비를 나눠 갖는다. 넓어진 카드는 아래 컨테이너 쿼리로 펼친다. */
+.school-grid{display:flex;flex-wrap:wrap;gap:14px;min-width:0}
+.school-card{--k:var(--data);--k-ink:var(--ink-2);flex:1 1 310px;min-width:0;container-type:inline-size;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 2px 5px rgba(9,30,66,.035);transition:border-color .15s,box-shadow .15s}
+.sc-content{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+.sc-summary{min-width:0}
 /* 카드 전체가 아니라 눌리는 곳(학교명·› 버튼)에 올렸을 때만 카드가 떠오른다. */
 .school-card:has(.sc-name .text-button:hover,.sc-head .icon-button:hover),.school-card:focus-within{border-color:var(--line-2);box-shadow:var(--shadow-hover)}
 .k-elementary{--k:var(--el);--k-ink:var(--el-ink)}.k-middle{--k:var(--mi);--k-ink:var(--mi-ink)}.k-high{--k:var(--hi);--k-ink:var(--hi-ink)}.k-special{--k:var(--sp);--k-ink:var(--sp-ink)}
-.sc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.sc-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
 .sc-title{min-width:0}
-.sc-kicker{display:flex;align-items:center;gap:8px;margin:0;font-size:12px;color:var(--muted)}
-.sc-kicker .badge{padding:2px 7px;font-size:11.5px}
-.sc-name{margin:7px 0 2px;font-size:17px;line-height:1.35}
-.sc-name .text-button{font-size:inherit;font-weight:800;letter-spacing:-.4px}
-.sc-sub{margin:0;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
-.sc-head .icon-button{flex:none;width:36px;height:36px;color:var(--muted)}
-.sc-head .icon-button:not(:disabled):hover{background:var(--accent-soft);border-color:#cfe0fb;color:var(--accent-ink)}
-.sc-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:0;background:var(--surface-2);border:1px solid var(--line-soft);border-radius:var(--r-s)}
+.sc-name{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin:0;font-size:18px;line-height:1.35}
+.sc-name .text-button{font-size:inherit;font-weight:750;letter-spacing:-.5px;line-height:1.35;min-width:0;overflow-wrap:anywhere}
+.sc-name .badge{padding:2px 6px;border-radius:5px;font-size:11px;letter-spacing:0}
+.sc-sub{margin:5px 0 0;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sc-head .icon-button{flex:none;width:34px;height:34px;margin-top:-3px;color:var(--muted);border-color:transparent}
+.sc-head .icon-button:not(:disabled):hover{background:var(--accent-soft);border-color:transparent;color:var(--accent-ink)}
+.sc-metrics{display:grid;grid-template-columns:1fr 1.22fr 1fr 1fr;margin:15px 0 0;background:var(--surface-2);border-radius:10px;padding:10px 0}
 .sc-metrics.m3{grid-template-columns:repeat(3,minmax(0,1fr))}
-.sc-metrics>div{padding:9px 11px 8px;min-width:0}
-.sc-metrics>div+div{border-left:1px solid var(--line-soft)}
-.sc-metrics dt{font-size:11.5px;font-weight:650;color:var(--muted);white-space:nowrap}
-.sc-metrics dd{margin:1px 0 0;font-size:19px;font-weight:800;letter-spacing:-.5px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
-.sc-metrics dd small{font-size:11.5px;font-weight:500;color:var(--faint);margin-left:2px;letter-spacing:0}
+.sc-metrics>div{min-width:0;text-align:center}
+.sc-metrics>div+div{border-left:1px solid var(--line)}
+.sc-metrics dt{font-size:11.5px;font-weight:550;color:var(--muted);white-space:nowrap}
+.sc-metrics dd{margin:3px 0 0;font-size:18px;font-weight:750;letter-spacing:-.5px;line-height:1.25;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sc-metrics dd small{font-size:11.5px;font-weight:500;color:var(--muted);margin-left:2px;letter-spacing:0}
 .sc-metrics dd.is-na{color:var(--faint);font-weight:600}
 .sc-metrics dd.is-zero{color:var(--muted);font-weight:650}
 .sc-sec{min-width:0}
-.sc-sec+.sc-sec{padding-top:12px;border-top:1px solid var(--line-soft)}
-.sc-sec-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 8px;font-size:12px;font-weight:700;color:var(--ink-2)}
+.sc-sec+.sc-sec{padding-top:13px;border-top:1px solid var(--line-soft)}
+.sc-sec-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 8px;font-size:12.5px;font-weight:700;color:var(--ink-2)}
 .sc-sec-head small{font-size:11.5px;font-weight:500;color:var(--faint)}
-.sc-na{margin:0;font-size:12.5px;color:var(--faint)}
-.gbars{display:flex;align-items:flex-end;gap:3px}
+.sc-na{margin:0;font-size:12.5px;color:var(--muted)}
+.sc-empty{display:flex;align-items:center;gap:7px;padding:6px 0}
+.sc-empty .i{color:var(--faint);width:16px;height:16px}
+.gbars{display:grid;gap:10px}
+.gbar-row{display:flex;padding-top:21px}
 .gbar{flex:1;min-width:0;text-align:center}
-.gbar svg{display:block;height:36px}
-.gbar-fill{fill:var(--k);opacity:.85}
-.gbar:hover .gbar-fill{opacity:1}
-.gbar b{display:block;margin-top:3px;font-size:12.5px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.3}
-.gbar small{display:block;font-size:11px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sc-events{list-style:none;margin:0 -6px;padding:0;display:grid;gap:1px}
-.sc-event{display:flex;align-items:baseline;gap:10px;width:100%;border:0;background:none;border-radius:7px;padding:5px 6px;text-align:left;font-size:13.5px;color:var(--ink-2);min-width:0}
+.gbar-plot{height:54px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;border-bottom:1px solid var(--line);background:linear-gradient(transparent 49%,var(--surface-3) 49% 51%,transparent 51%)}
+.gbar-plot svg{display:block;flex:none;width:52%;max-width:28px;fill:var(--k);border-radius:5px 5px 0 0;transition:filter .15s}
+.gbar b{flex:none;margin-bottom:4px;font-size:12.5px;font-weight:700;color:var(--ink-2);font-variant-numeric:tabular-nums;line-height:1.3}
+.gbar small{display:block;margin-top:5px;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gbar:hover svg{filter:brightness(.86)}
+.gbar:hover :is(b,small){color:var(--k-ink)}
+.sc-events{list-style:none;margin:0 -6px;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+.sc-event{display:flex;align-items:baseline;gap:12px;width:100%;border:0;background:none;border-radius:7px;padding:5px 6px;text-align:left;font-size:13px;color:var(--ink-2);min-width:0}
 .sc-event:hover{background:var(--surface-2);color:var(--ink)}
-.sc-event time{flex:none;min-width:64px;font-size:12.5px;font-weight:700;color:var(--k-ink);font-variant-numeric:tabular-nums}
+.sc-event time{flex:none;min-width:62px;font-size:12px;font-weight:650;color:var(--k-ink);font-variant-numeric:tabular-nums}
 .sc-event span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sc-more{margin:4px 0 0;border:0;background:none;padding:2px 0;font-size:12.5px;font-weight:650;color:var(--muted)}
+.sc-more{display:inline-flex;align-items:center;gap:2px;border:0;background:none;padding:4px 0;margin:-4px 0;font-size:11.5px;font-weight:550;color:var(--muted)}
 .sc-more:hover{color:var(--accent-ink);text-decoration:underline;text-underline-offset:3px}
+@container (max-width:280px){
+  .sc-metrics dd{font-size:16px}
+  .sc-metrics dd small,.sc-metrics dt{font-size:11px}
+  .sc-sub{font-size:11.5px}
+}
+@container (min-width:570px){
+  .sc-content{grid-template-columns:repeat(auto-fit,minmax(270px,1fr));align-items:start;gap:16px 24px}
+  .sc-sec:nth-child(3){grid-column:1/-1}
+  .sc-schedule .sc-events{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+}
+@container (min-width:860px){
+  .sc-content{gap:24px;align-items:stretch}
+  .sc-schedule{display:flex;flex-direction:column}
+  .sc-empty{flex:1;justify-content:center;flex-direction:column;padding:0 0 8px}
+  .sc-empty .i{width:24px;height:24px;color:var(--data-2)}
+  .sc-sec:nth-child(3){grid-column:auto}
+  .sc-sec{border-left:1px solid var(--line-soft);padding-left:24px}
+  .sc-sec+.sc-sec{border-top:0;padding-top:0}
+  .sc-schedule .sc-events{grid-template-columns:minmax(0,1fr)}
+}
 .board-more{display:flex;justify-content:center}
 #schools-view .table-wrap{border-top:1px solid var(--line-soft)}
 .board-note{padding:0 20px 14px}
@@ -463,8 +554,11 @@ td small{display:block;color:var(--muted);margin-top:3px;font-size:12px}
 .sbars{display:grid;gap:7px}
 .sbar-row{display:grid;grid-template-columns:44px minmax(0,1fr) 96px;align-items:center;gap:12px;padding:2px 6px;margin:0 -6px;font-size:13px;color:var(--ink-2);border-radius:6px}
 .sbar-label{font-size:13px;font-weight:650;color:var(--ink-2)}
-.sbar-track{display:block;width:100%;height:14px;overflow:visible}
-.sbar-track rect{stroke:var(--surface);stroke-width:2px}
+.sbar-track{height:11px;border-radius:5px;background:var(--surface-2)}
+.sbar-track svg{display:block;border-radius:5px;overflow:hidden}
+.district-table .sbar-track{height:9px}
+.sbar-row:hover{background:var(--surface-2)}
+.sbar-row:hover .sbar-track{background:var(--line-soft)}
 .sbar-track rect:hover{filter:brightness(.92)}
 .sbar-row .bar-value{min-width:0}
 .sbar-row.wide{grid-template-columns:64px minmax(0,1fr) 92px}
@@ -652,7 +746,7 @@ dialog table{min-width:480px}
 
 
 /* ===== 반응형 ===== */
-@media(min-width:1500px){.day{min-height:148px}}
+
 @media(max-width:1240px){
   .kpis,.kpis.even{grid-template-columns:repeat(3,minmax(0,1fr))}
   .span-4,.span-5,.span-7,.span-8{grid-column:1/-1}
@@ -723,13 +817,21 @@ dialog table{min-width:480px}
   .chart-card>.table-wrap{margin:0 -14px}
   .chart-card.banner{flex-wrap:wrap;padding:14px}
   .banner .button{width:100%}
-  .kind-split{grid-template-columns:1fr;gap:14px;justify-items:center}
-  .kind-split .table-wrap{width:100%}
   .mini-table{min-width:0}
   .mini-table td,.mini-table th{padding-left:5px;padding-right:5px}
+  @container (max-width:365px){
+    .mini-table{font-size:12px}
+    .mini-table td,.mini-table th{padding-inline:3px}
+    .mini-table th:last-child{white-space:normal;max-width:40px}
+    .mini-table td:first-child .swatch{margin-right:4px;width:7px;height:7px}
+  }
+  @container (max-width:300px){
+    .mini-table td,.mini-table th{padding-inline:2px;font-size:11.5px}
+    .mini-table td:first-child .swatch{display:block;margin-bottom:4px}
+  }
   .donut svg{width:124px;height:124px}
   .bars.cols-2{grid-template-columns:minmax(0,1fr)}
-  .bar-row{grid-template-columns:minmax(0,44%) minmax(0,1fr) auto;gap:8px}
+  .bar-row{grid-template-columns:minmax(0,40%) minmax(0,1fr) 60px;gap:8px}
   .district-table th:first-child,.district-table td:first-child{padding-left:14px}
   .agenda>li{grid-template-columns:minmax(0,1fr);gap:2px}
   .agenda time{padding:0 8px}
@@ -739,19 +841,32 @@ dialog table{min-width:480px}
   .chips::-webkit-scrollbar{display:none}
   .chip{white-space:nowrap;padding:7px 9px;font-size:13px;min-height:40px;scroll-snap-align:start}
   .icon-button{width:40px;height:40px}
-  .calendar-toolbar{padding:14px 12px 10px;flex-wrap:wrap;gap:10px}
-  .calendar-toolbar .compact{min-height:40px}
+  .calendar-page .scope{margin-top:10px;padding-top:10px;gap:8px}
+  .calendar-page .scope-office label,.calendar-page .scope-label{position:absolute;width:1px;min-width:0;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .calendar-page #types{gap:2px}
+  .calendar-page .chip{gap:5px;padding-inline:7px}
+  .calendar-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 12px}
+  .month-control{grid-column:1/-1}
+  .month-control .compact{min-height:38px}
   h2{font-size:19px;margin-right:6px}
-  .legend{padding:0 12px 12px;gap:10px;font-size:12px}
-  .legend-end{flex-basis:100%;margin:0}
-  .weekdays{font-size:12px}
-  .day{min-height:72px;padding:6px 4px}
-  .date{width:24px;height:24px;font-size:12.5px;margin:0 auto 4px}
+  #month-title{margin-right:auto}
+  #event-count{margin:0;line-height:1.4}
+  .calendar-toolbar .segmented button{padding:6px 10px}
+  .weekdays{font-size:12px;text-align:center}
+  .weekdays span{padding:0}
+  .day{min-height:72px;padding:5px 1px}
+  .date{margin:auto;font-size:13px}
+  .day-head{margin:0}
   .day .event,.day .more{display:none}
-  .day-count{display:block;margin:0 auto;width:fit-content;min-width:22px;text-align:center;font-size:11.5px;font-weight:750;color:var(--accent-ink);background:var(--accent-soft);border-radius:999px;padding:2px 7px;font-variant-numeric:tabular-nums}
-  /* 모바일 달력 칸의 학교급 점: 위 범례가 가리키는 색이 달력에도 있게 한다. */
-  .day-dots{display:flex;justify-content:center;gap:3px;margin-top:3px}
-  .day-dots .swatch{width:6px;height:6px;border-radius:2px}
+  .day-count{display:block;text-align:center;font-size:11.5px;line-height:1.6;font-weight:600;color:var(--ink-2);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .day-dots{display:flex;justify-content:center;gap:3px;margin-top:4px}
+  .day-dots .swatch{width:6px;height:6px}
+  .schedule-day{display:block;padding:0}
+  .schedule-day h3{background:var(--surface-2);font-size:14px;padding:10px 14px}
+  .daily-events li{grid-template-columns:minmax(0,1fr);gap:0;padding:8px 0}
+  .daily-events .daily-school{font-size:12.5px}
+  .daily-events .text-button{padding:5px 0}
+  .schedule-day .daily-events{padding:0 14px}
   .calendar-prompt{padding:12px}.calendar-prompt>div{padding:20px 16px}
   td,th{padding:11px 12px}
   .board-toolbar{padding:12px}
@@ -761,8 +876,6 @@ dialog table{min-width:480px}
   .board-prompt{flex-wrap:wrap}
   .board-prompt .button{width:100%}
   .school-card{padding:15px 14px 12px}
-  .sc-metrics dd{font-size:17px}
-  .sc-metrics>div{padding:8px 9px 7px}
   .sc-head .icon-button{width:40px;height:40px}
   .sc-event{padding:8px 6px}
   .sbar-row{grid-template-columns:36px minmax(0,1fr) 84px;gap:8px}
@@ -776,7 +889,18 @@ dialog table{min-width:480px}
   .site-footer{flex-direction:column;gap:6px}
   .credit{white-space:normal}
 }
-@media(max-width:520px){.source{display:none}}
+@media(max-width:520px){
+  .source{display:none}
+  .calendar-page .type-name{display:none}
+  .calendar-page .type-short{display:inline}
+  .calendar-page #types{justify-content:space-between}
+  .calendar-page .chip{padding-inline:4px;gap:4px}
+  .calendar-page .chip .swatch{width:6px;height:6px}
+}
+@media(max-width:359px){
+  .calendar-page .chip{font-size:12px;padding-inline:2px;gap:3px}
+  .calendar-toolbar .segmented .i{display:none}
+}
 @media(max-width:420px){
   .kpi strong{font-size:20px}
   .brand-bi{height:22px}
@@ -795,7 +919,8 @@ dialog table{min-width:480px}
   .layout{grid-template-columns:1fr}
   .card,.chart-card,.school-card{box-shadow:none;border-color:#ccc}
   .day{min-height:110px}
-  .day .event{display:block!important;white-space:normal}
+  .day .event{display:flex!important}
+  .event b,.event span{white-space:normal;overflow-wrap:anywhere}
   .day-count,.day-dots{display:none!important}
   .board{background:none;padding:0}.school-card{break-inside:avoid}
   .board-toolbar .board-controls,.board-prompt,.board-more,.sc-head .icon-button,.offices .button{display:none!important}
