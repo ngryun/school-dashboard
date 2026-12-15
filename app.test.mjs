@@ -224,3 +224,25 @@ test('날짜별 일정 목록은 날짜를 한 번만 표시하고 같은 날의
  assert.match(html,/입학 안내 &lt;1학년&gt;/);
  assert.doesNotMatch(html,/다른 일정/);
 });
+
+test('비교표의 모든 지표는 머리글과 값이 같은 묶음으로 전환된다',()=>{
+ const a=app();
+ const groups=html=>Array.from(html.matchAll(/data-group="([^"]+)"/g),m=>m[1]);
+ for(const [cols,sort] of [['compareCols','compare-sort'],['officeCols','office-sort']]){
+  const heads=a.run(`sortHeads(${cols},'net','${sort}',60).join('')`);
+  const cells=a.run(`metricCells(${cols},Object.fromEntries(${cols}.map(([key])=>[key,key])))`);
+  assert.equal(groups(heads).length,a.run(cols+'.length')-1);
+  assert.deepEqual(groups(heads),groups(cells));
+  assert.deepEqual([...new Set(groups(cells))],['size','staff','entry','flow']);
+  assert.match(cells,/data-group="flow">net<\/td>$/);
+ }
+});
+
+test('지역 비교표의 지역명과 학교 보기 링크는 첫 열에 함께 있고 마지막 열은 순전입이다',()=>{
+ const a=app();
+ const table=a.run('compareView()').split('<table class="office-table compare-table">')[1].split('</table>')[0];
+ const row=table.split('<tbody>')[1].split('</tr>')[0];
+ assert.match(row.split('</td>')[0],/data-go="overview".*data-go="schools"/s);
+ assert.equal((row.match(/<td\b/g)||[]).length,a.run('compareCols.length'));
+ assert.match(row,/data-group="flow">[^<]*<\/td>\s*$/);
+});

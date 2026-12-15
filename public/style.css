@@ -566,23 +566,63 @@ td small{display:block;color:var(--muted);margin-top:3px;font-size:12px}
 /* 현재 선택한 시도·지역은 행 전체를 옅은 파랑으로 칠한다(막대 옆 파란 점은 중학교 색과 헷갈려 쓰지 않는다). */
 .sbar-row.is-current{background:var(--accent-soft)}
 .sbar-row.is-current .sbar-label{color:var(--accent-ink)}
-.office-table{min-width:900px}
-.office-table td,.office-table th{padding:11px 16px}
+/* 비교표의 숫자는 줄을 유지하고, 보조 설명은 단위별로 줄바꿈한다. */
+.office-table{min-width:0}
+.office-table td,.office-table th{padding:10px 7px}
+.office-table :is(td,th):first-child{padding-left:18px}
+.office-table :is(td,th):last-child{padding-right:18px}
 .office-table td b{font-weight:750;color:var(--ink)}
 .office-table td .text-button b{font-size:13.5px}
 .office-table tbody tr.is-current td{background:var(--accent-soft)}
 .office-table tfoot td{border-top:1px solid var(--line-2);border-bottom:0;background:var(--surface-2);font-weight:700;color:var(--ink)}
-/* 지역 비교표: 열이 많아 좁은 화면에서는 가로로 밀리므로 지역 이름 열을 붙잡아 둔다. */
-.compare-table{min-width:1080px}
-.compare-table td,.compare-table th{padding:10px 9px}
-.compare-table th:first-child,.compare-table td:first-child{padding-left:20px}
-.compare-table th:last-child,.compare-table td:last-child{padding-right:20px}
-.compare-table td:last-child{width:1%;white-space:nowrap}
-.compare-table td small{white-space:nowrap;font-size:11.5px;color:var(--faint)}
-.office-table td .meter+small{display:block;margin-top:4px;white-space:nowrap;font-size:11.5px;color:var(--faint)}
-.compare-table .meter svg{width:40px}
-.compare-table .meter{gap:6px}
-/* 가로로 밀리는 표 3종(지역별 현황·시도교육청·지역 비교) 모두 첫 열(이름)을 고정한다. */
+.office-table td small{margin-top:4px;font-size:11.5px;color:var(--faint);white-space:nowrap}
+.office-table .meter svg{width:40px}
+.office-table .meter{gap:6px}
+.office-table td :is(.kind-counts,.transfers){white-space:normal;text-wrap:balance;word-spacing:3px}
+.office-table :is(.kind-counts,.transfers) span{display:inline-block;white-space:nowrap;word-spacing:normal}
+.compare-table [data-go="schools"]{display:flex;gap:2px;white-space:nowrap;color:var(--accent-ink);font-size:11.5px;font-weight:550;margin-top:4px}
+.compare-table [data-go="schools"] .i{width:12px;height:12px;color:inherit}
+@container (max-width:1080px){
+ .office-table td,.office-table th{padding-inline:5px}
+ .office-table :is(td,th):first-child{padding-left:12px}
+ .office-table :is(td,th):last-child{padding-right:12px}
+ .office-table .meter svg{width:32px}
+ .office-table .meter{gap:4px}
+}
+.metric-tabs.segmented{display:none}
+@media screen{
+ @container (max-width:940px){
+  .metric-tabs.segmented{display:flex;align-self:start;max-width:100%}
+  .metric-tabs button{font-size:12.5px;padding:7px 12px;white-space:nowrap}
+  .metric-tabs [aria-pressed="true"]{background:var(--surface);color:var(--accent-ink);box-shadow:0 1px 3px rgba(9,30,66,.12)}
+  [data-metrics-view="size"] [data-group]:not([data-group="size"]),
+  [data-metrics-view="staff"] [data-group]:not([data-group="staff"]),
+  [data-metrics-view="entry"] [data-group]:not([data-group="entry"]),
+  [data-metrics-view="flow"] [data-group]:not([data-group="flow"]){display:none}
+  .office-table :is(td,th){padding-inline:10px}
+  .office-table td:first-child small{white-space:normal;overflow-wrap:anywhere}
+  .office-table .meter svg{width:46px}
+ }
+ @container (max-width:520px){
+  .metric-tabs.segmented{align-self:stretch}
+  .metric-tabs button{flex:1;padding-inline:2px;font-size:12px}
+  .office-table :is(td,th){padding-inline:4px}
+  .office-table :is(td,th):first-child{padding-left:9px}
+  .office-table .meter svg{width:30px}
+  .office-table .meter{gap:4px}
+ }
+ @container (max-width:350px){
+  .office-table :is(td,th){padding-inline:3px}
+  .office-table td{font-size:12.5px}
+  .office-table td:first-child b{overflow-wrap:anywhere}
+  .office-table .sort-label .i{width:10px}
+  .office-table td:first-child small{max-width:7em}
+  .office-table .meter{flex-direction:column-reverse;align-items:flex-end}
+  .office-table .meter svg{width:44px}
+  .office-table [data-go="schools"] .i{display:none}
+ }
+}
+/* 글자 확대 등으로 가로 스크롤이 생겨도 이름 열은 고정한다. */
 .district-table th:first-child,.district-table td:first-child,.office-table th:first-child,.office-table td:first-child{position:sticky;left:0;z-index:1;background:var(--surface);box-shadow:inset -1px 0 0 var(--line-soft)}
 .district-table thead th:first-child,.district-table tfoot td:first-child,.office-table thead th:first-child,.office-table tfoot td:first-child{background:var(--surface-2)}
 .district-table tbody tr:hover td:first-child,.office-table tbody tr:hover td:first-child{background:#f8fafd}
