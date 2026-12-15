@@ -720,13 +720,18 @@ dialog table{min-width:480px}
 .map-area.q-na{fill:var(--surface-3)}.map-area.q-flat{fill:#e1e6ee}.map-area.q-focus{fill:#fff}
 .map-area.is-dim{opacity:.4}
 .map-town{fill:none;stroke:#8d99ae;stroke-width:1px;stroke-dasharray:4 3;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none}
-/* 초등학교 통학구역: 초등학교 색 실선(칠은 투명 — 마우스를 받기 위해), 공동통학구역은 옅은 칠 + 점선 */
-.map-zone{fill:transparent;stroke:none}
-.map-zone.is-shared{fill:rgba(30,155,107,.18)}
-.map-zone:hover{fill:rgba(30,155,107,.12)}.map-zone.is-shared:hover{fill:rgba(30,155,107,.3)}
-.map-zone-lines{fill:none;stroke:var(--el-ink);stroke-width:1.3px;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke;pointer-events:none}
-.map-swatch.zone{background:linear-gradient(90deg,#fff 45%,var(--el-ink) 45%,var(--el-ink) 60%,#fff 60%);box-shadow:inset 0 0 0 1px rgba(9,30,66,.15)}
-.map-swatch.zone-shared{background:rgba(30,155,107,.25)}
+/* 구역이 없는 곳은 흰 바탕으로 남긴다. 지형 음영이 보이도록 면만 반투명하게 칠한다. */
+.map-svg:has(.map-zones) .map-area.q-focus{filter:none;cursor:inherit}
+.map-svg:has(.map-zones) .map-town{stroke:#a1acbb;stroke-dasharray:3 4}
+.map-zone{fill:var(--el);fill-opacity:.12;stroke:#328b7d;stroke-width:1.2px;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.map-zone.is-shared{fill:#ffb535;fill-opacity:.32;stroke:#b8660a;stroke-width:1.6px;stroke-dasharray:4 2}
+.map-zone:hover{fill-opacity:.28;stroke:var(--el-ink)}
+.map-zone.is-shared:hover{fill-opacity:.55;stroke:#934609}
+.map-legend-block.zone-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px}
+.map-swatch.zone{background:#d8f1ec;border:1px solid #328b7d}
+.map-swatch.zone-shared{background:#ffe7be;border:1px dashed #b8660a}
+.map-tip .swatch.zone-shared{background:#b8660a}
+.map-swatch.zone-empty{background:#fff;border:1px solid var(--line-2)}
 .map-town-label{fill:var(--faint);font-weight:600;letter-spacing:-.2px;text-anchor:middle;dominant-baseline:middle;paint-order:stroke;stroke:#fff;stroke-linejoin:round}
 .map-focus{fill:none;stroke:var(--ink);stroke-width:1.8px;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none}
 .map-dot{stroke:#fff;stroke-width:1.1px;vector-effect:non-scaling-stroke;cursor:pointer}

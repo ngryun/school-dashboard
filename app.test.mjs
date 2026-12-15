@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
+import {inside,projector,ringsOf} from './scripts/build-zones.mjs';
 
 // 브라우저 진입 코드를 제외하고 실제 조회·캐시·표시 함수를 실행한다.
 // DOM은 입력/출력 경계만 대체하고 비동기 조회와 취소 순서는 그대로 검증한다.
@@ -223,6 +224,49 @@ test('날짜별 일정 목록은 날짜를 한 번만 표시하고 같은 날의
  assert.match(html,/data-event="2"/);
  assert.match(html,/입학 안내 &lt;1학년&gt;/);
  assert.doesNotMatch(html,/다른 일정/);
+});
+
+test('고성군은 행정구역 원본을 유지하고 지도에서만 연안 바다를 제외한다',async()=>{
+ const shape=JSON.parse(await readFile(new URL('./public/geo/K10.json',import.meta.url),'utf8'));
+ const coast=shape.districts.find(d=>d.name==='고성군'),xy=projector(shape);
+ const original=ringsOf(coast.d),land=ringsOf(coast.land);
+ for(const pt of [[128.574,38.256],[128.543,38.322]]){
+  assert.ok(inside(original,xy(pt)));
+  assert.ok(!inside(land,xy(pt)));
+ }
+ for(const pt of [[128.55,38.256],[128.51,38.322],[128.41,38.35]])assert.ok(inside(land,xy(pt)));
+ const a=app();
+ a.context.shape=shape;
+ assert.equal(a.run("displayPath(shape.districts.find(d=>d.name==='고성군'))"),coast.land);
+ assert.equal(a.run("displayPath({d:'original'})"),'original');
+ assert.equal(a.run("coastLayers({districts:[{d:'original'}]},'map-coast','layers')"),'layers');
+});
+
+test('고성군 통학구역은 인접 경계선 목록 없이도 일반·공동 구역의 전체 경로를 그린다',async()=>{
+ const a=app();
+ const geo=async file=>JSON.parse(await readFile(new URL('./public/geo/'+file,import.meta.url),'utf8'));
+ const {zones,base}=await geo('K10-zones.json'),district=zones.고성군;
+ a.context.shape=await geo('K10.json');
+ a.context.zoneFile={zones:{고성군:district},base};
+ a.run(`state.loadedOffice='K10';state.mapZones=true;
+  mapData={office:'K10',shape,points:{},boxes:new Map(shape.districts.map(d=>[d.name,pathBox(displayPath(d))]))};
+  mapTowns.set('K10',{towns:{}});
+  mapZoneFiles.set('K10',zoneFile);`);
+ const html=a.run('schoolMap()');
+ assert.match(html,/clip-path="url\(#map-coast\)"[\s\S]*class="map-zones"/);
+ assert.ok(html.includes(`class="map-focus" d="${a.context.shape.districts.find(d=>d.name==='고성군').land}"`));
+ const paths=[...html.matchAll(/<path class="map-zone( is-shared)?" d="([^"]+)" fill-rule="evenodd" data-map-zone="(\d+)"/g)];
+ assert.equal(paths.length,district.length);
+ assert.ok(district.some(z=>z.g)&&district.some(z=>!z.g));
+ for(const [i,[,shared,d,index]] of paths.entries()){
+  assert.equal(+index,i);
+  assert.equal(Boolean(shared),Boolean(district[i].g));
+  assert.equal(d,district[i].d);
+  assert.match(d,/Z$/);
+ }
+ assert.match(a.run("mapTip({dataset:{mapDistrict:'고성군'}})"),/통학구역이 표시되지 않습니다/);
+ assert.doesNotMatch(a.run("state.mapZones=false;schoolMap()"),/data-map-zone=|zone-legend/);
+ assert.doesNotMatch(a.run("mapTip({dataset:{mapDistrict:'고성군'}})"),/통학구역/);
 });
 
 test('비교표의 모든 지표는 머리글과 값이 같은 묶음으로 전환된다',()=>{

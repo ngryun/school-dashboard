@@ -647,9 +647,18 @@ function ensureAllAlrimi(){
 state.mapMetric='students';state.mapHide=new Set();
 // 지형 음영(geo/<교육청>-relief.png)은 기본으로 켜 두고, 끄면 그 선택을 기억한다.
 state.mapRelief=(()=>{try{return localStorage.getItem('mapRelief')!=='0';}catch{return true;}})();
-// 지형 음영 그림: 시·군·구 색 위, 읍·면 경계·학교 점 아래에 지도 전체 크기로 깐다(경계 밖은 그림에서 이미 투명).
+// 행정구역 원본(d)은 그대로 두고, 해안선을 반영한 경로(land)가 있으면 지도 전체를 육지에 맞춰 자른다.
+// 읍면 경계의 바깥쪽 반 획까지 잘라야 바다에 점선이 남지 않는다. 학교 점과 이름은 자르지 않는다.
+const displayPath=d=>d.land||d.d;
+function coastLayers(shape,id,marks){
+ if(!marks||!shape.districts.some(d=>d.land))return marks;
+ const paths=shape.districts.map(d=>`<path clip-rule="evenodd" d="${displayPath(d)}"/>`).join('');
+ return `<defs><clipPath id="${id}">${paths}</clipPath></defs><g clip-path="url(#${id})">${marks}</g>`;
+}
+const coastCredit=shape=>shape.districts.some(d=>d.land)?' 고성군 해안선 · <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>':'';
+// 지형 음영 그림: 시·군·구 색 위, 읍·면 경계·학교 점 아래에 지도 전체 크기로 깐다.
 // 그림이 시·군·구 사이 흰 경계선을 덮으므로 경계선만 그 위에 한 번 더 긋는다.
-const reliefMark=()=>state.mapRelief?`<image class="map-relief" href="geo/${mapData.office}-relief.png" x="0" y="0" width="${mapData.shape.w}" height="${mapData.shape.h}" preserveAspectRatio="none"/><g class="map-borders">${mapData.shape.districts.map(d=>`<path d="${d.d}"/>`).join('')}</g>`:'';
+const reliefMark=()=>state.mapRelief?`<image class="map-relief" href="geo/${mapData.office}-relief.png" x="0" y="0" width="${mapData.shape.w}" height="${mapData.shape.h}" preserveAspectRatio="none"/><g class="map-borders">${mapData.shape.districts.map(d=>`<path d="${displayPath(d)}"/>`).join('')}</g>`:'';
 const reliefSource='지형 음영: AWS Terrain Tiles(SRTM 등 고도 자료)';
 // 지형 음영 켜기·끄기 스위치. 학교 지도와 한눈에 보기의 작은 지도가 같은 설정(state.mapRelief)을 쓴다.
 const reliefToggle=()=>`<button type="button" class="relief-toggle" role="switch" aria-checked="${state.mapRelief}" data-map-relief><span class="switch" aria-hidden="true"></span>지형 음영</button>`;
@@ -678,7 +687,7 @@ function loadMap(){
  const office=state.loadedOffice;if(state.demo||mapData?.office===office||mapLoading===office||mapFailed===office)return;
  mapLoading=office;mapError='';
  regionsData().then(regions=>{const sido=regions[sidoNameOf(office)]?.code;return Promise.all([geoFile(office+'.json'),sido?geoFile('schools-'+sido+'.json'):{}]);})
-  .then(([shape,points])=>{if(state.loadedOffice===office)mapData={office,shape,points,boxes:new Map(shape.districts.map(d=>[d.name,pathBox(d.d)]))};})
+  .then(([shape,points])=>{if(state.loadedOffice===office)mapData={office,shape,points,boxes:new Map(shape.districts.map(d=>[d.name,pathBox(displayPath(d))]))};})
   .catch(()=>{mapFailed=office;mapError='지도 자료를 불러오지 못했습니다. 새로고침해 다시 시도하세요.';})
   .finally(()=>{if(mapLoading===office)mapLoading='';if(state.view==='map'||state.view==='overview')render();});
 }
@@ -715,16 +724,16 @@ function miniMapCard(items,span){
  if(state.demo||!items.length)return '';
  if(mapData?.office!==state.loadedOffice){loadMap();return chartCard({title:'학교 지도',body:chartEmpty(mapError||'지도를 준비하고 있습니다.','pin'),span});}
  const {shape}=mapData,focus=mapData.boxes.has(state.loadedDistrict)?state.loadedDistrict:'',[vx,vy,vw,vh]=mapFrame(focus),u=vw/miniPx,f=n=>+n.toFixed(2);
- const areas=shape.districts.map(d=>`<path class="map-area ${d.name===focus?'q-focus':'q-flat'}${focus&&d.name!==focus?' is-dim':''}" d="${d.d}" data-mini-district="${esc(d.name)}"><title>${esc(d.name)}</title></path>`).join('');
- const outline=focus?`<path class="map-focus" d="${shape.districts.find(d=>d.name===focus).d}"/>`:'';
+ const areas=shape.districts.map(d=>`<path class="map-area ${d.name===focus?'q-focus':'q-flat'}${focus&&d.name!==focus?' is-dim':''}" d="${displayPath(d)}" data-mini-district="${esc(d.name)}"><title>${esc(d.name)}</title></path>`).join('');
+ const outline=focus?`<path class="map-focus" d="${displayPath(shape.districts.find(d=>d.name===focus))}"/>`:'';
  const insets=focus?'':(shape.boxes||[]).map(b=>`<g class="map-inset"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${f(4*u)}"/></g>`).join('');
  const maxS=Math.max(1,...items.map(s=>studentsOf(s)||0)),k=focus?.8:.55,dots=[];let missing=0;
  for(const s of items){const p=mapPoint(s);if(p)dots.push({s,p,px:dotPx(studentsOf(s),maxS)*k});else missing++;}
  dots.sort((a,b)=>b.px-a.px);
  const marks=dots.map(({s,p,px})=>`<circle class="map-dot ${color(s.SCHUL_KND_SC_NM)}${studentsOf(s)==null?' is-na':''}" cx="${f(p[0])}" cy="${f(p[1])}" r="${f(px*u)}" data-mini-school="${esc(s.SD_SCHUL_CODE)}"><title>${esc(s.SCHUL_NM)} · 학생 ${fmt(studentsOf(s))}명</title></circle>`).join('');
  const scope=focus||'전체 지역';
- const body=`<div class="map-wrap mini-map"><svg class="map-svg" viewBox="${f(vx)} ${f(vy)} ${f(vw)} ${f(vh)}" role="img" aria-label="${esc(scope+' 학교 위치: '+fmt(dots.length)+'개교')}">${areas}${reliefMark()}${insets}${outline}${marks}</svg></div><div class="mini-foot">${kindLegendFor(dots.map(d=>color(d.s.SCHUL_KND_SC_NM)))}${reliefToggle()}</div>`;
- const note=`점 크기는 학생 수입니다.${missing&&!alrimiAllBusy?` 위치 미확인 ${fmt(missing)}개교.`:''} 시·군·구를 누르면 그 지역${focus?'으로 옮기고':'으로 좁히고'}, 확대·학교 이름은 <button type="button" class="link-button" data-view="map">학교 지도</button>에서 봅니다.`;
+ const body=`<div class="map-wrap mini-map"><svg class="map-svg" viewBox="${f(vx)} ${f(vy)} ${f(vw)} ${f(vh)}" role="img" aria-label="${esc(scope+' 학교 위치: '+fmt(dots.length)+'개교')}">${areas}${coastLayers(shape,'mini-coast',reliefMark())}${insets}${outline}${marks}</svg></div><div class="mini-foot">${kindLegendFor(dots.map(d=>color(d.s.SCHUL_KND_SC_NM)))}${reliefToggle()}</div>`;
+ const note=`점 크기는 학생 수입니다.${missing&&!alrimiAllBusy?` 위치 미확인 ${fmt(missing)}개교.`:''} 시·군·구를 누르면 그 지역${focus?'으로 옮기고':'으로 좁히고'}, 확대·학교 이름은 <button type="button" class="link-button" data-view="map">학교 지도</button>에서 봅니다.${coastCredit(shape)}`;
  return chartCard({title:'학교 지도',caption:`${scope} · ${fmt(dots.length)}개교`,body,note,span});
 }
 function mapRows(){const groups=new Map();for(const s of state.allSchools){const d=districtOf(s);if(!groups.has(d))groups.set(d,[]);groups.get(d).push(s);}return [...groups].map(([name,list])=>({name,list,a:agg(list,true)}));}
@@ -742,14 +751,13 @@ function schoolMap(){
  // u: 화면 1px에 해당하는 지도 단위(그려진 폭 mapPx 기준). 점·글자는 data-px(화면 px)를 두고 applyMapView가 확대 배율에 맞춰 다시 잰다.
  const u=vw/mapPx,f=n=>+n.toFixed(2),dim=name=>focus&&name!==focus?' is-dim':'';
  // 지역을 고르면 시·군·구끼리 비교하는 색칠은 의미가 없으므로 빼고, 고른 지역은 흰 바탕, 이웃은 옅은 회색으로 둔다(학교 점이 주인공).
- const areas=shape.districts.map(d=>{const r=byName.get(d.name),step=scale&&r?scale.stepOf(mVal(r)):-1;return `<path class="map-area ${focus?(d.name===focus?'q-focus':'q-flat'):metric==='none'?'q-flat':step<0?'q-na':'q'+step}${dim(d.name)}" d="${d.d}" data-map-district="${esc(d.name)}"/>`;}).join('');
+ const areas=shape.districts.map(d=>{const r=byName.get(d.name),step=scale&&r?scale.stepOf(mVal(r)):-1;return `<path class="map-area ${focus?(d.name===focus?'q-focus':'q-flat'):metric==='none'?'q-flat':step<0?'q-na':'q'+step}${dim(d.name)}" d="${displayPath(d)}" data-map-district="${esc(d.name)}"/>`;}).join('');
  // 고른 지역 안의 읍·면 경계(옅은 점선). 동은 한 덩어리 '동 지역'이라 이름은 붙이지 않는다.
  const towns=focus?townsFor(state.loadedOffice)?.towns?.[focus]||[]:[],townMarks=towns.length?`<g class="map-towns">${towns.map(t=>`<path class="map-town" d="${t.d}"/>`).join('')}</g>`:'';
- // 초등학교 통학구역(스위치를 켰을 때): 읍·면 경계 위, 학교 점 아래. 통학구역은 초등학교 색 실선, 공동통학구역은 옅게 칠한 점선으로 그 위에 겹친다.
+ // 맞닿은 선만 그리면 공동구역이나 자료 공백 옆에서 경계가 끊긴다. 구역별 닫힌 경로를 그대로 쓰고 군 경계는 맨 위에 덧그린다.
  const zoneData=focus&&state.mapZones&&!state.demo?zonesFor(state.loadedOffice):null,zones=zoneData?.zones?.[focus]||[],zoneShared=zones.filter(z=>z.g).length;
- // 구역 면은 칠·마우스용(선 없음)이고, 선은 통학구역끼리 맞닿은 안쪽 경계만 긋는다(바깥 테두리는 시·군·구 경계 한 줄로 둔다).
- const zoneLines=zoneData?.lines?.[focus]||'',zoneMarks=zones.length?`<g class="map-zones">${zones.map((z,i)=>`<path class="map-zone${z.g?' is-shared':''}" d="${z.d}" data-map-zone="${i}"/>`).join('')}${zoneLines?`<path class="map-zone-lines" d="${zoneLines}"/>`:''}</g>`:'';
- const outline=focus?`<path class="map-focus" d="${shape.districts.find(d=>d.name===focus).d}"/>`:'';
+ const zoneMarks=zones.length?`<g class="map-zones">${zones.map((z,i)=>`<path class="map-zone${z.g?' is-shared':''}" d="${z.d}" fill-rule="evenodd" data-map-zone="${i}"/>`).join('')}</g>`:'';
+ const outline=focus?`<path class="map-focus" d="${displayPath(shape.districts.find(d=>d.name===focus))}"/>`:'';
  const insets=(shape.boxes||[]).map(b=>`<g class="map-inset"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${f(6*u)}"/><text x="${f(b.x+b.w/2)}" y="${f(b.y+b.h+12*u)}" font-size="${f(10.5*u)}">위치 옮김</text></g>`).join('');
  const maxS=Math.max(1,...state.allSchools.map(s=>studentsOf(s)||0));let missing=0;const dots=[];
  for(const s of state.allSchools){const p=mapPoint(s);if(!p){if(!focus||districtOf(s)===focus)missing++;continue;}if(!hidden.has(s.SCHUL_KND_SC_NM))dots.push({s,p,px:dotPx(studentsOf(s),maxS)});}
@@ -759,21 +767,28 @@ function schoolMap(){
  // 고른 지역의 이름은 제목에 있고 시내 점을 가리므로 쓰지 않는다. 학교 이름표는 큰 학교부터 자리를 잡는다(applyMapView → drawMapLabels).
  mapLabels={districts:shape.districts.filter(d=>d.name!==focus).map(d=>({name:d.name,x:d.lx,y:d.ly,dim:!!dim(d.name)})),schools:dots.filter(({s})=>!focus||districtOf(s)===focus).map(({s,p,px})=>({name:shortSchool(s.SCHUL_NM),x:p[0],y:p[1],px})),towns:towns.filter(t=>t.name!=='동 지역').map(t=>({name:t.name,x:t.lx,y:t.ly}))};
  const scopeName=focus||sidoNameOf(state.loadedOffice);
- const svg=`<div class="map-wrap"><svg class="map-svg"${focus?' data-focus="1"':''} viewBox="${f(vx)} ${f(vy)} ${f(vw)} ${f(vh)}" role="img" aria-label="${esc(scopeName+' 학교 지도: '+fmt(dots.length)+'개교'+(scale&&!focus?', 시·군·구 색은 '+mLabel:''))}">${areas}${reliefMark()}${townMarks}${zoneMarks}${outline}${insets}${dotMarks}</svg><svg class="map-overlay" aria-hidden="true"></svg><div class="map-tip" hidden></div><div class="map-zoom" role="group" aria-label="지도 확대"><button type="button" class="icon-button" data-map-zoom="in" aria-label="확대">${icon('plus')}</button><button type="button" class="icon-button" data-map-zoom="out" aria-label="축소">${icon('minus')}</button><button type="button" class="icon-button" data-map-zoom="reset" aria-label="처음 범위로">${icon('reset')}</button></div></div>`;
+ const svg=`<div class="map-wrap"><svg class="map-svg"${focus?' data-focus="1"':''} viewBox="${f(vx)} ${f(vy)} ${f(vw)} ${f(vh)}" role="img" aria-label="${esc(scopeName+' 학교 지도: '+fmt(dots.length)+'개교'+(scale&&!focus?', 시·군·구 색은 '+mLabel:''))}">${areas}${coastLayers(shape,'map-coast',reliefMark()+townMarks+zoneMarks)}${outline}${insets}${dotMarks}</svg><svg class="map-overlay" aria-hidden="true"></svg><div class="map-tip" hidden></div><div class="map-zoom" role="group" aria-label="지도 확대"><button type="button" class="icon-button" data-map-zoom="in" aria-label="확대">${icon('plus')}</button><button type="button" class="icon-button" data-map-zoom="out" aria-label="축소">${icon('minus')}</button><button type="button" class="icon-button" data-map-zoom="reset" aria-label="처음 범위로">${icon('reset')}</button></div></div>`;
  // 학교급 칩의 개수는 지금 보는 범위(지역을 고르면 그 지역)의 학교 수. 칩 종류는 교육청 기준으로 두어 지역을 바꿔도 칩 자리가 그대로다.
  const kinds=types.slice(1).filter(t=>state.allSchools.some(s=>s.SCHUL_KND_SC_NM===t)),scoped=focus?state.allSchools.filter(s=>districtOf(s)===focus):state.allSchools;
  const toolbar=`<div class="map-toolbar">${focus?'':`<div class="segmented" role="group" aria-label="시·군·구 색칠 기준">${Object.entries(mapMetrics).map(([k,[label]])=>`<button type="button" data-map-metric="${k}" class="${k===metric?'selected':''}" aria-pressed="${k===metric}">${label}</button>`).join('')}</div>`}<div class="chips" role="group" aria-label="지도에 표시할 학교급">${kinds.map(t=>`<button type="button" class="chip${hidden.has(t)?'':' active'}" data-map-kind="${t}" aria-pressed="${!hidden.has(t)}"><span class="swatch ${color(t)}"></span>${t==='특수학교'?'특수':t.replace('학교','')}<span class="chip-count">${fmt(scoped.filter(s=>s.SCHUL_KND_SC_NM===t).length)}</span></button>`).join('')}</div><div class="map-actions">${focus&&!state.demo?zoneToggle():''}${reliefToggle()}<div class="map-export" role="group" aria-label="지도 내보내기"><button type="button" class="button compact" data-map-export="png" title="보이는 범위를 PNG 이미지로 저장">${icon('download')}PNG</button><button type="button" class="button compact" data-map-export="svg" title="보이는 범위를 SVG(벡터)로 저장">${icon('download')}SVG</button></div></div></div>`;
  const range=g=>g.lo===g.hi?mNum(g.lo):mNum(g.lo)+' ~ '+mNum(g.hi);
  const ramp=scale&&!focus?`<div class="map-legend-block"><p class="sub-head">${mLabel}<small>${mUnit} · 시·군·구</small></p><ul class="map-ramp">${scale.groups.map(g=>`<li><span class="map-swatch q${g.step}"></span>${range(g)}</li>`).join('')}</ul></div>`:'';
  const refs=[30,100,300,1000,2000].filter(n=>n<=maxS).slice(-3),sizes=`<div class="map-legend-block"><p class="sub-head">점 크기<small>학생 수</small></p><ul class="map-sizes">${refs.map(n=>{const r=dotPx(n,maxS);return `<li><svg width="${Math.ceil(r*2+2)}" height="${Math.ceil(r*2+2)}" aria-hidden="true"><circle cx="${f(r+1)}" cy="${f(r+1)}" r="${f(r)}"/></svg>${fmt(n)}명</li>`;}).join('')}</ul></div>`;
- const zoneLegend=zones.length?`<div class="map-legend-block"><p class="sub-head">초등학교 통학구역<small>${esc(zoneBase(zoneData.base))} 기준</small></p><ul class="map-ramp"><li><span class="map-swatch zone"></span>통학구역 ${fmt(zones.length-zoneShared)}곳</li>${zoneShared?`<li><span class="map-swatch zone-shared"></span>공동통학구역 ${fmt(zoneShared)}곳</li>`:''}</ul></div>`:'';
- const zoneNote=!zoneData?'':zones.length?` 초록 선은 초등학교 통학구역 사이의 경계, 옅게 칠한 곳은 둘 이상의 학교 가운데 고를 수 있는 공동통학구역입니다(${esc(zoneSource(zoneData))}). 구역에 마우스를 올리면 이름이 보입니다.`:zoneData.failed?' 통학구역 자료를 불러오지 못했습니다.':' 이 지역의 통학구역 자료가 없습니다.';
+ const zoneLegend=zones.length?`<div class="map-legend-block zone-legend">
+  <p class="sub-head">초등학교 통학구역<small>${esc(zoneBase(zoneData.base))} 기준</small></p>
+  <ul class="map-ramp">
+   <li><span class="map-swatch zone"></span>일반 ${fmt(zones.length-zoneShared)}곳</li>
+   ${zoneShared?`<li><span class="map-swatch zone-shared"></span>공동통학구역 ${fmt(zoneShared)}곳</li>`:''}
+   <li><span class="map-swatch zone-empty"></span>자료에 구역 표시 없음</li>
+  </ul>
+ </div>`:'';
+ const zoneNote=!zoneData?'':zones.length?` 초록색 실선은 일반 통학구역${zoneShared?', 주황색 점선은 공동통학구역':''}입니다. 구역에 마우스를 올리면 이름이 보입니다. 흰색 부분은 자료에 구역이 표시되지 않은 곳입니다(${esc(zoneSource(zoneData))}).`:zoneData.failed?' 통학구역 자료를 불러오지 못했습니다.':' 이 지역의 통학구역 자료가 없습니다.';
  const ver=/^\d{8}$/.test(shape.version||'')?`${shape.version.slice(0,4)}.${+shape.version.slice(4,6)}.${+shape.version.slice(6,8)}`:'';
  const pending=alrimiAllBusy?'학교알리미 공시를 맞추는 중이라 일부 학교가 아직 보이지 않습니다. · ':'';
  const shownN=focus?dots.filter(d=>districtOf(d.s)===focus).length:dots.length;
- const note=`${pending}<b>${fmt(shownN)}</b>개교 표시${missing&&!alrimiAllBusy?` · 위치 미확인 ${fmt(missing)}개교(공시 자료와 이어지지 않았거나 좌표 없음)`:''}. 점을 누르면 학교 정보, 시·군·구를 누르면 그 지역으로 확대합니다. 지도 안에서는 +/− 버튼이나 ⌘(Ctrl)+스크롤·핀치로 확대하고 끌어서 옮깁니다. 경계는 통계청 행정동 경계${ver?`(${ver} 기준)`:''}를 시·군·구로 합쳤고, 위치는 학교알리미 학교기본정보 좌표입니다.${state.mapRelief?' '+reliefSource+'.':''}${zoneNote}`;
- mapExportInfo={title:(focus?sidoNameOf(state.loadedOffice)+' '+focus:sidoNameOf(state.loadedOffice))+' 학교 지도',sub:`${fmt(shownN)}개교${scale&&!focus?' · 시·군·구 색: '+mLabel:''} · 점 크기: 학생 수`,source:`위치: 학교알리미 학교기본정보 좌표 · 학생 수: 학교알리미 공시 · 경계: 통계청 행정동 경계${ver?`(${ver} 기준)`:''}를 시·군·구로 합침${state.mapRelief?' · '+reliefSource:''}${zones.length?' · '+zoneSource(zoneData):''} · 학교모아 ${ymd(now).replace(/^(\d{4})(\d\d)(\d\d)$/,(m,y,mo,d)=>`${y}.${+mo}.${+d}`)} 저장`,file:`${state.demo?'데모_':''}${sidoNameOf(state.loadedOffice)}${focus?'_'+focus:''}_학교지도_${ymd(now)}`};
- const mapCard=chartCard({title:(focus||'전체 지역')+' 지도',caption:`${fmt(shownN)}개교 · 학교알리미 공시`,body:toolbar+svg+`<div class="map-legend">${ramp}${sizes}${zoneLegend}</div>`,note,span:12});
+ const note=`${pending}<b>${fmt(shownN)}</b>개교 표시${missing&&!alrimiAllBusy?` · 위치 미확인 ${fmt(missing)}개교(공시 자료와 이어지지 않았거나 좌표 없음)`:''}. 점을 누르면 학교 정보, 시·군·구를 누르면 그 지역으로 확대합니다. 지도 안에서는 +/− 버튼이나 ⌘(Ctrl)+스크롤·핀치로 확대하고 끌어서 옮깁니다. 경계는 통계청 행정동 경계${ver?`(${ver} 기준)`:''}를 시·군·구로 합쳤고, 위치는 학교알리미 학교기본정보 좌표입니다.${state.mapRelief?' '+reliefSource+'.':''}${zoneNote}${coastCredit(shape)}`;
+ mapExportInfo={title:(focus?sidoNameOf(state.loadedOffice)+' '+focus:sidoNameOf(state.loadedOffice))+' 학교 지도',sub:`${fmt(shownN)}개교${scale&&!focus?' · 시·군·구 색: '+mLabel:''} · 점 크기: 학생 수`,source:`위치: 학교알리미 학교기본정보 좌표 · 학생 수: 학교알리미 공시 · 경계: 통계청 행정동 경계${ver?`(${ver} 기준)`:''}를 시·군·구로 합침${state.mapRelief?' · '+reliefSource:''}${zones.length?' · '+zoneSource(zoneData):''}${shape.districts.some(d=>d.land)?' · 고성군 해안선: OpenFreeMap © OpenMapTiles · © OpenStreetMap contributors (openstreetmap.org/copyright)':''} · 학교모아 ${ymd(now).replace(/^(\d{4})(\d\d)(\d\d)$/,(m,y,mo,d)=>`${y}.${+mo}.${+d}`)} 저장`,file:`${state.demo?'데모_':''}${sidoNameOf(state.loadedOffice)}${focus?'_'+focus:''}_학교지도_${ymd(now)}`};
+ const mapCard=chartCard({title:(focus||'전체 지역')+' 지도',caption:`${fmt(shownN)}개교 · 학교알리미 공시`,body:toolbar+zoneLegend+svg+`<div class="map-legend">${ramp}${sizes}</div>`,note,span:12});
  return `<div class="overview">${mapCard}${focus?mapFocusCard(byName.get(focus)):mapRankCard(rows,metric,scale)}</div>`;
 }
 // 지도 아래 카드(전체 지역): 고른 지표 순서의 시·군·구 목록. 지도에 칠한 단계 색을 같이 보여 지도와 목록을 잇는다.
@@ -879,7 +894,11 @@ async function mapExportSvg(){
  blocks.push({head:'학교급',items:[...card.querySelectorAll('.map-toolbar .chips .chip.active')].map(c=>{const fill=getComputedStyle(c.querySelector('.swatch')).backgroundColor,count=c.querySelector('.chip-count')?.textContent||'',t=c.textContent.replace(count,'').trim()+' '+count;return {w:14+tw(t,13),h:20,draw:(x,y)=>`<circle cx="${n(x+5)}" cy="${n(y)}" r="5" fill="${fill}" stroke="#fff" stroke-width="1"/>`+text(x+14,y,t,13,muted)};})});
  for(const block of card.querySelectorAll('.map-legend-block')){
   const head=headOf(block.querySelector('.sub-head')),items=[];
-  for(const li of block.querySelectorAll('.map-ramp li')){const fill=getComputedStyle(li.querySelector('.map-swatch')).backgroundColor,t=li.textContent.trim();items.push({w:20+tw(t,13),h:20,draw:(x,y)=>`<rect x="${n(x)}" y="${n(y-5)}" width="14" height="10" rx="3" fill="${fill}" stroke="rgba(9,30,66,.15)" stroke-width="1"/>`+text(x+20,y,t,13,muted)});}
+  for(const li of block.querySelectorAll('.map-ramp li')){
+   const cs=getComputedStyle(li.querySelector('.map-swatch')),t=li.textContent.trim();
+   const stroke=cs.borderTopStyle==='none'?'rgba(9,30,66,.15)':cs.borderTopColor,dash=cs.borderTopStyle==='dashed'?' stroke-dasharray="3 2"':'';
+   items.push({w:20+tw(t,13),h:20,draw:(x,y)=>`<rect x="${n(x)}" y="${n(y-5)}" width="14" height="10" rx="3" fill="${cs.backgroundColor}" stroke="${stroke}" stroke-width="1"${dash}/>`+text(x+20,y,t,13,muted)});
+  }
   for(const li of block.querySelectorAll('.map-sizes li')){const c=li.querySelector('circle'),rr=+c.getAttribute('r'),cs=getComputedStyle(c),t=li.textContent.trim();items.push({w:rr*2+6+tw(t,13),h:Math.max(20,rr*2+4),draw:(x,y)=>`<circle cx="${n(x+rr)}" cy="${n(y)}" r="${rr}" fill="${cs.fill}" stroke="${cs.stroke}" stroke-width="1"/>`+text(x+rr*2+6,y,t,13,muted)});}
   if(items.length)blocks.push({head,items});
  }
@@ -919,8 +938,11 @@ const toMap=(svg,x,y)=>{const p=new DOMPoint(x,y).matrixTransform(svg.getScreenC
 // 지도 툴팁: 점은 학교 규모, 시·군·구는 지역 요약. 위치는 CSSOM(style 속성 아님)으로 옮겨 CSP와 충돌하지 않는다.
 function mapTip(el){
  // 통학구역: 이름과, 구역 이름이 그 지역 초등학교 이름과 맞으면 그 학교의 학생·학급 수(공동통학구역은 여러 학교라 이름만).
- if(el.dataset.mapZone!=null){const z=mapZoneFiles.get(state.loadedOffice)?.zones?.[state.loadedDistrict]?.[el.dataset.mapZone];if(!z)return '';const short=z.n.replace(/통학구역$/,''),s=z.g?null:state.allSchools.find(x=>x.SCHUL_KND_SC_NM==='초등학교'&&districtOf(x)===state.loadedDistrict&&shortSchool(x.SCHUL_NM)===short),st=s&&alrimiStats.get(s.SD_SCHUL_CODE);return `<strong>${esc(zoneLabel(z.n))}</strong><span class="map-tip-sub"><i class="swatch ${color('초등학교')}"></i>${z.g?'공동통학구역 · 둘 이상의 학교 가운데 선택':'초등학교 통학구역'}</span>${st?`<span>${esc(s.SCHUL_NM)} 학생 <b>${fmt(st.students)}</b>명 · 학급 <b>${fmt(st.classes)}</b></span>`:''}`;}
+ if(el.dataset.mapZone!=null){const z=mapZoneFiles.get(state.loadedOffice)?.zones?.[state.loadedDistrict]?.[el.dataset.mapZone];if(!z)return '';const short=z.n.replace(/통학구역$/,''),s=z.g?null:state.allSchools.find(x=>x.SCHUL_KND_SC_NM==='초등학교'&&districtOf(x)===state.loadedDistrict&&shortSchool(x.SCHUL_NM)===short),st=s&&alrimiStats.get(s.SD_SCHUL_CODE);return `<strong>${esc(zoneLabel(z.n))}</strong><span class="map-tip-sub"><i class="swatch ${z.g?'zone-shared':color('초등학교')}"></i>${z.g?'초등학교 공동통학구역':'초등학교 통학구역'}</span>${st?`<span>${esc(s.SCHUL_NM)} 학생 <b>${fmt(st.students)}</b>명 · 학급 <b>${fmt(st.classes)}</b></span>`:''}`;}
  if(el.dataset.mapSchool){const s=state.allSchools.find(x=>x.SD_SCHUL_CODE===el.dataset.mapSchool);if(!s)return '';const st=alrimiStats.get(s.SD_SCHUL_CODE);return `<strong>${esc(s.SCHUL_NM)}</strong><span class="map-tip-sub"><i class="swatch ${color(s.SCHUL_KND_SC_NM)}"></i>${esc(s.SCHUL_KND_SC_NM)} · ${esc(townOf(s))}</span><span>학생 <b>${fmt(st?.students)}</b>명 · 학급 <b>${fmt(st?.classes)}</b> · 교사 <b>${fmt(st?.teachers)}</b>명</span>`;}
+ // 구역 경로 대신 선택한 시·군·구 바탕이 잡히면 해당 위치에는 구역 자료가 없다.
+ if(state.mapZones&&el.dataset.mapDistrict===state.loadedDistrict&&mapZoneFiles.get(state.loadedOffice)?.zones?.[state.loadedDistrict]?.length)
+  return `<strong>${esc(state.loadedDistrict)}</strong><span>이 위치는 자료에 통학구역이 표시되지 않습니다.</span>`;
  const r=mapRows().find(x=>x.name===el.dataset.mapDistrict);if(!r)return `<strong>${esc(el.dataset.mapDistrict)}</strong><span>학교 자료 없음</span>`;
  return `<strong>${esc(r.name)}</strong><span>학교 <b>${fmt(r.list.length)}</b>개교 · 학생 <b>${r.a.nS?fmt(r.a.students):'—'}</b>명</span><span>학급당 <b>${dec(r.a.perClass)}</b>명 · 소규모 <b>${r.a.regular?ratio(r.a.small/r.a.regular):'—'}</b></span>`;
 }
