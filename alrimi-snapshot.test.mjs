@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mergeHistory, mergeMore, triple} from './scripts/fetch-alrimi.mjs';
+import {mergeHistory, mergeMore, replaceMore, triple} from './scripts/fetch-alrimi.mjs';
 import {summarize} from './scripts/alrimi-summary.mjs';
 
 const row=(code,s,c,t,extra={})=>({SCHUL_CODE:code,SCHUL_NM:code+'학교',ADRCD_NM:'강원특별자치도 고성군',COL_S_SUM:s,COL_C_SUM:c,TEACH_CNT:t,...extra});
@@ -30,6 +30,21 @@ test('특수학교 총계 열과 추가 항목(전입·전출, 성별, 직원)�
  const entrants=mergeMore({'10':[{SCHUL_CODE:'E',MVIN_SUM:1,MVT_SUM:2}],'51':[{SCHUL_CODE:'E',BEAGE_BOY_FGR:19,SUBEAGE_BOY_FGR:36,SUHEST_AWA_LTAGE_BOY_FGR:1,SUELPD_ETRC_BOY_FGR:0,TOT_SUM:37},{SCHUL_CODE:'Z',SUBEAGE_BOY_FGR:0,SUHEST_AWA_LTAGE_BOY_FGR:0,SUELPD_ETRC_BOY_FGR:0}]});
  assert.deepEqual(entrants.E,[1,2,null,null,null,null,null,36,1,0]);
  assert.deepEqual(entrants.Z,[null,null,null,null,null,null,null,0,0,0]);
+ // 64 자격종별 교원: 보건(COL_9)·영양(COL_10)·전문상담(COL_6)·사서(COL_7)교사를 10~13칸에. 51이 없는 학교급은 7~9칸이 null이다.
+ const staffing=mergeMore({'10':[{SCHUL_CODE:'M',MVIN_SUM:3,MVT_SUM:4}],'64':[{SCHUL_CODE:'M',COL_9:2,COL_10:0,COL_6:1,COL_7:0,COL_4:19}]});
+ assert.deepEqual(staffing.M,[3,4,null,null,null,null,null,null,null,null,2,0,1,0]);
+});
+
+test('항목만 더하기(--only)는 그 항목 칸만 비우고 새로 채우며 다른 칸과 연도는 그대로 둔다',()=>{
+ const more={years:{'10':'2026','64':'2025'},schools:{A:[5,10,null,null,null,null,null,null,null,null,1,1,0,0],B:[1,2,null,null,null,null,null]}};
+ const next=replaceMore(more,{'64':[{SCHUL_CODE:'B',COL_9:1,COL_10:1,COL_6:0,COL_7:1}]},{'64':'2026'});
+ assert.deepEqual(next.years,{'10':'2026','64':'2026'});
+ assert.deepEqual(next.schools.A,[5,10,null,null,null,null,null]);
+ assert.deepEqual(next.schools.B,[1,2,null,null,null,null,null,null,null,null,1,1,0,1]);
+ // 원래 객체는 바꾸지 않는다.
+ assert.deepEqual(more.schools.A.length,14);
+ // 응답이 없으면 그 항목 연도를 지운다.
+ assert.deepEqual(replaceMore(more,{'64':[]},{}).years,{'10':'2026'});
 });
 
 test('요약은 연도별 합계에 그해 학생이 있던 폐교도 넣고 전입·전출·성별 합계를 낸다',()=>{
@@ -39,4 +54,13 @@ test('요약은 연도별 합계에 그해 학생이 있던 폐교도 넣고 전
  assert.equal(s.moveIn,5);assert.equal(s.moveOut,10);assert.equal(s.male,4);assert.equal(s.small,1);
  // 이력·추가 항목이 없는 예전 파일도 그대로 요약된다.
  assert.equal(summarize({year:'2026',students:[row('A',8,2,3)]},'05').trend,undefined);
+});
+
+test('교원 배치 요약은 학생이 있는 초·중·고 가운데 자격종별 교원이 공시된 학교만 센다',()=>{
+ const pad=(...v)=>[null,null,null,null,null,null,null,null,null,null,...v];
+ const data={year:'2026',students:[row('A',80,4,8),row('B',30,3,5),row('C',0,0,1),row('D',12,2,3)],more:{years:{'64':'2026'},schools:{A:pad(1,1,1,0),B:pad(0,1,0,0),C:pad(1,1,1,1),D:[1,1,null,null,null,null,null]}}};
+ // C는 학생이 없어 빼고, D는 64 칸이 없어 뺀다.
+ assert.deepEqual(summarize(data,'03').staffing,{year:'2026',schools:2,has:[1,2,1,0]});
+ assert.equal(summarize(data,'05').staffing,undefined);
+ assert.equal(summarize({...data,more:{years:{},schools:data.more.schools}},'03').staffing,undefined);
 });

@@ -309,3 +309,64 @@ test('초등 입학 예정 카드는 입학생 현황 공시가 있을 때만 �
   assert.match(plain,/<dt>올해 초1 재학<\/dt>/);
  }
 });
+
+test('비교과 교사 배치는 자격종별 교원 공시가 있는 초·중·고만 세고, 학교급별 수를 툴팁에 남기며 배치 비율로 정렬한다',()=>{
+ const a=app();
+ const json=code=>JSON.parse(a.run(`JSON.stringify(${code})`));
+ // 스냅숏의 more 10~13칸(보건·영양·전문상담·사서)은 64 공시 연도가 있을 때만 읽는다.
+ const extras=more=>json(`snapshotExtras(${JSON.stringify({more})},{SCHUL_CODE:'A'}).more.nonSubject`);
+ assert.deepEqual(extras({years:{'64':'2026'},schools:{A:[0,0,null,null,null,null,null,null,null,null,1,0,2,null]}}),{year:'2026',counts:[1,0,2,0]});
+ assert.equal(extras({years:{'10':'2026'},schools:{A:[0,0,null,null,null,null,null]}}),null);
+ const mk=(code,kind,town)=>({SD_SCHUL_CODE:code,ATPT_OFCDC_SC_CODE:'K10',SCHUL_NM:code,SCHUL_KND_SC_NM:kind,ORG_RDNMA:`강원특별자치도 ${town} 테스트로 1`});
+ const schools=[mk('E1','초등학교','고성군'),mk('E2','초등학교','고성군'),mk('M1','중학교','고성군'),mk('S1','특수학교','고성군'),mk('X1','중학교','고성군'),mk('E3','초등학교','속초시')];
+ a.run(`state.allSchools=${JSON.stringify(schools)};state.schools=state.allSchools;`);
+ const set=(code,counts)=>a.run(`alrimiStats.set('${code}',{year:'2026',students:100,classes:5,teachers:10,grades:[],more:{nonSubject:{year:'2026',counts:${JSON.stringify(counts)}}}})`);
+ set('E1',[1,1,0,0]);set('E2',[0,2,0,0]);set('M1',[1,0,1,1]);set('S1',[1,1,1,1]);set('E3',[1,1,1,0]);
+ // X1은 공시가 없고(부설 방송통신중 등) S1은 특수학교라 대상에서 빠진다.
+ const card=()=>a.run('compareView()').split('<table class="office-table staffing-table">')[1].split('</table>')[0];
+ const html=card(),[head,body]=html.split('<tbody>'),foot=html.split('<tfoot>')[1];
+ assert.deepEqual([...foot.matchAll(/\d+\/\d+개교/g)].map(m=>m[0]),['3/4개교','3/4개교','2/4개교','1/4개교']);
+ assert.match(body,/title="초 1\/2 · 중 1\/1">2\/3개교<\/small>/);
+ // 이 표의 머리글·칸은 비교표의 지표 묶음 전환(data-group)에 걸리지 않는다.
+ assert.doesNotMatch(html,/data-group/);
+ assert.match(head,/data-staffing-sort="nurse"/);
+ const order=()=>[...card().split('<tbody>')[1].split('</tbody>')[0].matchAll(/data-district="([^"]+)"/g)].map(m=>m[1]);
+ assert.deepEqual(order(),['고성군','속초시']);
+ a.run("state.staffingSort='librarian'");
+ assert.deepEqual(order(),['고성군','속초시']);
+ a.run("state.staffingSort='counselor'");
+ assert.deepEqual(order(),['속초시','고성군']);
+ // CSV 열: 대상 학교 수와 역할별 배치 학교 수·비율.
+ assert.deepEqual(json('staffingCsv({n:4,has:[3,3,2,1]})'),[4,3,'75.0',3,'75.0',2,'50.0',1,'25.0']);
+ assert.deepEqual(json('staffingCsv(null)'),Array(9).fill(''));
+ assert.equal(json('staffingCsvHead.length'),9);
+ // 공시가 하나도 없으면(데모·중계 모드) 카드를 그리지 않는다.
+ a.run('alrimiStats.clear()');
+ assert.doesNotMatch(a.run('compareView()'),/비교과 교사 배치/);
+});
+
+test('시도 비교의 비교과 교사 배치는 학교급별 요약을 시도와 전국으로 더한다',()=>{
+ const a=app();
+ const json=code=>JSON.parse(a.run(`JSON.stringify(${code})`));
+ const kind=(schools,staffing)=>({schools,students:schools*50,classes:schools*3,teachers:schools*5,...(staffing?{staffing}:{})});
+ const summary={years:['2026'],historyYears:[],sidos:{'51':{'02':kind(3,{year:'2026',schools:3,has:[2,3,1,0]}),'03':kind(2,{year:'2026',schools:2,has:[1,0,1,1]}),'05':kind(1)},'52':{'04':kind(4,{year:'2025',schools:4,has:[4,2,3,2]})}}};
+ a.run(`officeSummary=officeRows(${JSON.stringify(summary)},{'강원특별자치도':{code:'51'},'전북특별자치도':{code:'52'}})`);
+ const k10=json("officeSummary.rows.find(r=>r.code==='K10').staffing");
+ assert.deepEqual(k10,{n:5,has:[3,3,2,1],kinds:{'초등학교':{n:3,has:[2,3,1,0]},'중학교':{n:2,has:[1,0,1,1]}},years:['2026']});
+ const nation=json('officeSummary.nation.staffing');
+ assert.equal(nation.n,9);
+ assert.deepEqual(nation.has,[7,5,5,3]);
+ assert.deepEqual(nation.years,['2025','2026']);
+ const view=a.run('officesView()');
+ assert.match(view,/2025·2026 공시 · 초·중·고 9개교/);
+ assert.match(view.split('<table class="office-table staffing-table">')[1].split('<tfoot>')[1],/7\/9개교/);
+});
+
+test('학교 상세창은 비교과 교사를 자격 기준(기간제 포함)으로 보여 주고 공시가 없으면 줄을 뺀다',()=>{
+ const a=app();
+ const html=a.run("nonSubjectMarkup({more:{nonSubject:{year:'2026',counts:[1,0,2,0]}}})");
+ assert.match(html,/2026 자격종별 공시 · 기간제 포함/);
+ assert.match(html,/보건교사 <b>1<\/b>.*영양교사 <b>0<\/b>.*전문상담교사 <b>2<\/b>.*사서교사 <b>0<\/b>/s);
+ assert.equal(a.run("nonSubjectMarkup({more:{nonSubject:null}})"),'');
+ assert.equal(a.run('nonSubjectMarkup({})'),'');
+});

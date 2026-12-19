@@ -627,6 +627,15 @@ td small{display:block;color:var(--muted);margin-top:3px;font-size:12px}
 .district-table thead th:first-child,.district-table tfoot td:first-child,.office-table thead th:first-child,.office-table tfoot td:first-child{background:var(--surface-2)}
 .district-table tbody tr:hover td:first-child,.office-table tbody tr:hover td:first-child{background:#f8fafd}
 .office-table tbody tr.is-current td:first-child{background:var(--accent-soft)}
+/* 비교과 교사 배치: 지표가 네 열뿐이라 막대를 길게 그리고, 좁은 화면에서는 비율 아래에 막대를 쌓아 지역 이름이 접히지 않게 한다. */
+.staffing-table td:first-child b{white-space:nowrap}
+.staffing-table .meter svg{width:112px}
+@container (max-width:1080px){.staffing-table .meter svg{width:72px}}
+@container (max-width:520px){
+ .staffing-table .meter{flex-direction:column-reverse;align-items:flex-end;gap:4px}
+ .staffing-table .meter svg{width:44px}
+ .staffing-table td small{font-size:11px}
+}
 /* 정렬 머리글: 모든 열에 같은 폭의 화살표 아이콘을 두고(정렬 전에는 흐리게), 상태는 th의 aria-sort로 그린다. */
 .sort-th{border:0;background:none;padding:0;font:inherit;font-weight:700;color:var(--muted);white-space:nowrap;cursor:pointer;display:inline-flex;flex-direction:column;align-items:flex-start}
 .sort-th:hover,.sort-th.is-sorted{color:var(--ink)}

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 export const SMALL_SCHOOL = 60; // 소규모 학교: 학생 60명 이하(초·중·고만 집계, 특수학교 제외)
 
 // 시도·학교급 한 파일의 요약. trend는 이력(history)의 연도별 합계(그해 학생이 있던 학교 전부, 뒤에 폐교된 학교 포함),
-// moveIn·moveOut·male·female은 more(전입·전출, 성별 학생수)의 합계다.
+// moveIn·moveOut·male·female은 more(전입·전출, 성별 학생수)의 합계, staffing은 교원 배치 학교 수(자격종별 교원)다.
 export function summarize(data, kind) {
   // 학생이 없는 공시 행(휴교 등)은 학교 수에서 뺀다.
   const rows = data.students.filter(r => (r.COL_S_SUM || 0) > 0);
@@ -27,6 +27,11 @@ export function summarize(data, kind) {
     const list = Object.values(data.more.schools), add = i => list.reduce((a, m) => a + (m[i] || 0), 0);
     if (data.more.years?.['10']) { entry.moveIn = add(0); entry.moveOut = add(1); entry.moveYear = data.more.years['10']; }
     if (data.more.years?.['63']) { entry.male = add(2); entry.female = add(3); }
+  }
+  // 교원 배치(초·중·고): 학생이 있는 학교 가운데 자격종별 교원(64)이 공시된 학교 수와, 보건·영양·전문상담·사서교사가 1명 이상인 학교 수.
+  if (kind !== '05' && data.more?.years?.['64']) {
+    const list = rows.map(r => data.more.schools[String(r.SCHUL_CODE)]).filter(m => m?.[10] != null);
+    entry.staffing = { year: data.more.years['64'], schools: list.length, has: [10, 11, 12, 13].map(i => list.filter(m => m[i] > 0).length) };
   }
   return entry;
 }
