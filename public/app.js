@@ -693,8 +693,8 @@ function ensureAllAlrimi(){
 // 관할 지역을 고르면 그 지역으로 확대한다. 좌표는 학교알리미 학교 코드로 잇기 때문에 공시와 매칭된 학교만 점이 찍힌다.
 // 지역 값은 지역 비교와 같이 공시 값만 쓴다(agg(list,true)).
 state.mapMetric='students';state.mapHide=new Set();
-// 지형 음영(geo/<교육청>-relief.png)은 기본으로 켜 두고, 끄면 그 선택을 기억한다.
-state.mapRelief=(()=>{try{return localStorage.getItem('mapRelief')!=='0';}catch{return true;}})();
+// 지형 음영(geo/<교육청>-relief.png)은 기본으로 끄고, 사용자가 바꾸면 그 선택을 기억한다.
+state.mapRelief=(()=>{try{return localStorage.getItem('mapRelief')==='1';}catch{return false;}})();
 // 행정구역 원본(d)은 그대로 두고, 해안선을 반영한 경로(land)가 있으면 지도 전체를 육지에 맞춰 자른다.
 // 읍면 경계의 바깥쪽 반 획까지 잘라야 바다에 점선이 남지 않는다. 학교 점과 이름은 자르지 않는다.
 const displayPath=d=>d.land||d.d;
@@ -812,8 +812,8 @@ function schoolMap(){
  dots.sort((a,b)=>b.px-a.px);// 큰 점을 먼저 그려 작은 학교가 가려지지 않게 한다.
  const dotMarks=dots.map(({s,p,px})=>`<circle class="map-dot ${color(s.SCHUL_KND_SC_NM)}${studentsOf(s)==null?' is-na':''}${dim(districtOf(s))}" cx="${f(p[0])}" cy="${f(p[1])}" r="${f(px*u)}" data-px="${f(px)}" data-map-school="${esc(s.SD_SCHUL_CODE)}"/>`).join('');
  // 지역·학교 이름은 지도 위 덧층(.map-overlay)에 화면 px로 그린다. 크게 확대하면 지도 단위로 아주 작은 글자를 키워 그리게 되어 글자가 깨지기 때문이다.
- // 고른 지역의 이름은 제목에 있고 시내 점을 가리므로 쓰지 않는다. 학교 이름표는 큰 학교부터 자리를 잡는다(applyMapView → drawMapLabels).
- mapLabels={districts:shape.districts.filter(d=>d.name!==focus).map(d=>({name:d.name,x:d.lx,y:d.ly,dim:!!dim(d.name)})),schools:dots.filter(({s})=>!focus||districtOf(s)===focus).map(({s,p,px})=>({name:shortSchool(s.SCHUL_NM),x:p[0],y:p[1],px})),towns:towns.filter(t=>t.name!=='동 지역').map(t=>({name:t.name,x:t.lx,y:t.ly}))};
+ // 다른 지역 학교는 위치만 남겨 이름표가 그 점을 가리지 않게 한다. 학생 수가 많은 학교부터 배치한다.
+ mapLabels={districts:shape.districts.filter(d=>d.name!==focus).map(d=>({name:d.name,x:d.lx,y:d.ly,dim:!!dim(d.name)})),schools:dots.map(({s,p,px})=>({name:!focus||districtOf(s)===focus?shortSchool(s.SCHUL_NM):'',x:f(p[0]),y:f(p[1]),px:f(px)})),towns:towns.filter(t=>t.name!=='동 지역').map(t=>({name:t.name,x:t.lx,y:t.ly}))};
  const scopeName=focus||sidoNameOf(state.loadedOffice);
  const svg=`<div class="map-wrap"><svg class="map-svg"${focus?' data-focus="1"':''} viewBox="${f(vx)} ${f(vy)} ${f(vw)} ${f(vh)}" role="img" aria-label="${esc(scopeName+' 학교 지도: '+fmt(dots.length)+'개교'+(scale&&!focus?', 시·군·구 색은 '+mLabel:''))}">${areas}${coastLayers(shape,'map-coast',reliefMark()+townMarks+zoneMarks)}${outline}${insets}${dotMarks}</svg><svg class="map-overlay" aria-hidden="true"></svg><div class="map-tip" hidden></div><div class="map-zoom" role="group" aria-label="지도 확대"><button type="button" class="icon-button" data-map-zoom="in" aria-label="확대">${icon('plus')}</button><button type="button" class="icon-button" data-map-zoom="out" aria-label="축소">${icon('minus')}</button><button type="button" class="icon-button" data-map-zoom="reset" aria-label="처음 범위로">${icon('reset')}</button></div></div>`;
  // 학교급 칩의 개수는 지금 보는 범위(지역을 고르면 그 지역)의 학교 수. 칩 종류는 교육청 기준으로 두어 지역을 바꿔도 칩 자리가 그대로다.
@@ -834,7 +834,7 @@ function schoolMap(){
  const ver=/^\d{8}$/.test(shape.version||'')?`${shape.version.slice(0,4)}.${+shape.version.slice(4,6)}.${+shape.version.slice(6,8)}`:'';
  const pending=alrimiAllBusy?'학교알리미 공시를 맞추는 중이라 일부 학교가 아직 보이지 않습니다. · ':'';
  const shownN=focus?dots.filter(d=>districtOf(d.s)===focus).length:dots.length;
- const note=`${pending}<b>${fmt(shownN)}</b>개교 표시${missing&&!alrimiAllBusy?` · 위치 미확인 ${fmt(missing)}개교(공시 자료와 이어지지 않았거나 좌표 없음)`:''}. 점을 누르면 학교 정보, 시·군·구를 누르면 그 지역으로 확대합니다. 지도 안에서는 +/− 버튼이나 ⌘(Ctrl)+스크롤·핀치로 확대하고 끌어서 옮깁니다. 경계는 통계청 행정동 경계${ver?`(${ver} 기준)`:''}를 시·군·구로 합쳤고, 위치는 학교알리미 학교기본정보 좌표입니다.${state.mapRelief?' '+reliefSource+'.':''}${zoneNote}${coastCredit(shape)}`;
+ const note=`${pending}<b>${fmt(shownN)}</b>개교 표시${missing&&!alrimiAllBusy?` · 위치 미확인 ${fmt(missing)}개교(공시 자료와 이어지지 않았거나 좌표 없음)`:''}. 점을 누르면 학교 정보, 시·군·구를 누르면 그 지역으로 확대합니다. 학교가 밀집한 곳은 확대하면 더 많은 이름이 보입니다. 지도 안에서는 +/− 버튼이나 ⌘(Ctrl)+스크롤·핀치로 확대하고 끌어서 옮깁니다. 경계는 통계청 행정동 경계${ver?`(${ver} 기준)`:''}를 시·군·구로 합쳤고, 위치는 학교알리미 학교기본정보 좌표입니다.${state.mapRelief?' '+reliefSource+'.':''}${zoneNote}${coastCredit(shape)}`;
  mapExportInfo={title:(focus?sidoNameOf(state.loadedOffice)+' '+focus:sidoNameOf(state.loadedOffice))+' 학교 지도',sub:`${fmt(shownN)}개교${scale&&!focus?' · 시·군·구 색: '+mLabel:''} · 점 크기: 학생 수`,source:`위치: 학교알리미 학교기본정보 좌표 · 학생 수: 학교알리미 공시 · 경계: 통계청 행정동 경계${ver?`(${ver} 기준)`:''}를 시·군·구로 합침${state.mapRelief?' · '+reliefSource:''}${zones.length?' · '+zoneSource(zoneData):''}${shape.districts.some(d=>d.land)?' · 해안선: OpenFreeMap © OpenMapTiles · © OpenStreetMap contributors (openstreetmap.org/copyright)':''} · 학교지표 ${ymd(now).replace(/^(\d{4})(\d\d)(\d\d)$/,(m,y,mo,d)=>`${y}.${+mo}.${+d}`)} 저장`,file:`${state.demo?'데모_':''}${sidoNameOf(state.loadedOffice)}${focus?'_'+focus:''}_학교지도_${ymd(now)}`};
  const mapCard=chartCard({title:(focus||'전체 지역')+' 지도',caption:`${fmt(shownN)}개교 · 학교알리미 공시`,body:toolbar+zoneLegend+svg+`<div class="map-legend">${ramp}${sizes}</div>`,note,span:12});
  return `<div class="overview">${mapCard}${focus?mapFocusCard(byName.get(focus)):mapRankCard(rows,metric,scale)}</div>`;
@@ -866,60 +866,132 @@ function applyMapView(svg){
  wrap.classList.toggle('is-zoomed',zoomed);btn('in').disabled=v.w<=mapMinW()*1.01;btn('out').disabled=!zoomed;btn('reset').disabled=!zoomed;
  drawMapLabels(svg,wrap.querySelector('.map-overlay'),v.w<=v.base.w/3);
 }
-// 덧층에 지역 이름과 학교 이름표를 그린다. 지도 좌표 → 덧층 px는 지도 SVG의 화면 변환(getScreenCTM)으로 바꾼다.
-// 학교 이름표는 지역을 골랐거나 교육청 전체에서 3배 넘게 확대했을 때만(deep), 점 바로 옆에 놓고, 자리가 없으면 조금 떨어진 빈 곳에 놓아
-// 지시선으로 잇는다. 이미 놓인 이름표·다른 점·지역 이름과 겹치거나 지도 밖으로 나가면 생략하므로 확대할수록 더 많은 학교 이름이 보인다.
+// 글꼴과 자간이 반영된 SVG 경계를 한꺼번에 재고, 확대·이동 중에는 같은 측정값을 다시 쓴다.
+const labelSizes=new Map();
+const labelText=(a,x,y)=>`<text class="${a.cls}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" font-size="${a.size}" stroke-width="${a.stroke}">${esc(a.name)}</text>`;
+function measureMapLabels(overlay,items){
+ const missing=new Map();
+ for(const a of items){
+  a.key=a.cls+'|'+a.size+'|'+a.name;
+  if(!labelSizes.has(a.key))missing.set(a.key,a);
+ }
+ if(missing.size){
+  overlay.innerHTML=Array.from(missing.values(),a=>labelText(a,0,0)).join('');
+  const texts=overlay.querySelectorAll('text');
+  let i=0;
+  for(const key of missing.keys()){
+   const {x,y,width,height}=texts[i++].getBBox();
+   labelSizes.set(key,{w:width/2+4,h:height/2+3,dx:x+width/2,dy:y+height/2});
+  }
+ }
+ for(const a of items)Object.assign(a,labelSizes.get(a.key));
+}
+document.fonts?.addEventListener('loadingdone',()=>{
+ labelSizes.clear();
+ const svg=$('#map-view .map-svg');
+ if(state.view==='map'&&mapView&&svg)applyMapView(svg);
+});
+
+// 학교가 밀집한 곳에서도 가까운 점과 이름표만 검사하도록 화면을 가로 띠로 나눈다.
+function labelSpace(width,height){
+ const rows=new Map(),row=y=>Math.floor(y/24);
+ function add(box){
+  for(let i=row(box[1]);i<=row(box[3]);i++){
+   if(!rows.has(i))rows.set(i,[]);
+   rows.get(i).push(box);
+  }
+ }
+ function free([l,t,r,b],ignore){
+  if(l<2||r>width-2||t<2||b>height-2)return false;
+  for(let i=row(t);i<=row(b);i++){
+   for(const p of rows.get(i)||[])if(p!==ignore&&l<p[2]&&r>p[0]&&t<p[3]&&b>p[1])return false;
+  }
+  return true;
+ }
+ return {add,free};
+}
+
+const leaderAngles=[-90,90,0,180,-35,35,-145,145,-65,65,-115,115,-18,18,-162,162].map(d=>[Math.cos(d*Math.PI/180),Math.sin(d*Math.PI/180)]);
+function placeMapLabels(space,schools,places){
+ const names=[],leaders=[],pending=[];
+ const box=(a,x,y)=>[x-a.w,y-a.h,x+a.w,y+a.h];
+ function place(a,x,y){
+  space.add(box(a,x,y));
+  names.push(labelText(a,x-a.dx,y-a.dy));
+ }
+ // 점 옆자리를 먼저 확보한 뒤 남은 학교에만 짧은 지시선을 붙인다.
+ for(const a of schools){
+  const gap=a.r+3+a.w;
+  if(space.free(box(a,a.x+gap,a.y)))place(a,a.x+gap,a.y);
+  else if(space.free(box(a,a.x-gap,a.y)))place(a,a.x-gap,a.y);
+  else pending.push(a);
+ }
+
+ for(const a of pending){
+  // 같은 부지에 있는 학교는 겹쳐 보이는 점의 바깥에서 지시선을 시작한다.
+  let radius=a.r;
+  for(const b of schools){
+   if(Math.abs(a.x-b.x)>3||Math.abs(a.y-b.y)>3)continue;
+   const delta=Math.hypot(a.x-b.x,a.y-b.y);
+   if(delta<=3)radius=Math.max(radius,delta+b.r);
+  }
+  search:for(const dist of [12,24,40,60]){
+   for(const [u,v] of leaderAngles){
+    const sx=a.x+u*(radius+2),sy=a.y+v*(radius+2),ex=sx+u*dist,ey=sy+v*dist;
+    const vertical=Math.abs(u)<.1,x=vertical?ex:ex+Math.sign(u)*a.w,y=vertical?ey+Math.sign(v)*a.h:ey;
+    if(!space.free(box(a,x,y)))continue;
+    // 선의 흰 테두리까지 예약해 다음 글자나 다른 지시선이 가로지르지 않게 한다.
+    const line=[];
+    for(let i=0;i<=dist;i+=2){
+     const px=sx+u*i,py=sy+v*i,b=[px-1.6,py-1.6,px+1.6,py+1.6];
+     if(!space.free(b,a.dot))break;
+     line.push(b);
+    }
+    if(line.length!==dist/2+1)continue;
+    line.forEach(space.add);
+    const coords=`x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}"`;
+    leaders.push(`<line class="map-leader-halo" ${coords}/><line class="map-leader" ${coords}/>`);
+    place(a,x,y);
+    break search;
+   }
+  }
+ }
+ // 학교 이름을 우선하고 읍면과 인접 지역 이름은 빈 곳에만 둔다.
+ for(const a of places){
+  for(const [dx,dy] of [[0,0],[0,-20],[0,20],[-32,0],[32,0],[0,-38],[0,38]]){
+   if(space.free(box(a,a.x+dx,a.y+dy))){place(a,a.x+dx,a.y+dy);break;}
+  }
+ }
+ return leaders.join('')+names.join('');
+}
+
 function drawMapLabels(svg,overlay,deep){
  const m=svg.getScreenCTM();if(!overlay||!m)return;
- const wr=overlay.getBoundingClientRect(),P=(x,y)=>[m.a*x+m.c*y+m.e-wr.left,m.b*x+m.d*y+m.f-wr.top],v=mapView,[L,T]=P(v.x,v.y),[R,B]=P(v.x+v.w,v.y+v.h);
- const small=mapPx<500,dfs=small?12:13.5,fs=small?12:13,lh=fs*1.3,n=x=>x.toFixed(1),hit=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3],out=[];
- overlay.setAttribute('viewBox',`0 0 ${n(wr.width)} ${n(wr.height)}`);
- // 지역 이름: 기준점이 보이는 범위 안쪽 여백 안에 있을 때만(가장자리에 걸려 잘려 보이지 않게).
- const blocks=[];
- for(const d of mapLabels.districts){const [x,y]=P(d.x,d.y);if(x<L+28||x>R-28||y<T+14||y>B-14)continue;const w=d.name.length*dfs*.95/2;blocks.push([x-w,y-dfs*.7,x+w,y+dfs*.7]);out.push(`<text class="map-label${d.dim?' is-dim':''}" x="${n(x)}" y="${n(y)}" font-size="${dfs}" stroke-width="3.5">${esc(d.name)}</text>`);}
- if(mapLabels.schools.length&&(svg.dataset.focus||deep)){
-  // 장애물: 보이는 점(조금 줄인 상자).
-  for(const c of svg.querySelectorAll('.map-dot')){const [x,y]=P(+c.getAttribute('cx'),+c.getAttribute('cy')),r=c.dataset.px*.8;if(x>=L&&x<=R&&y>=T&&y<=B)blocks.push([x-r,y-r,x+r,y+r]);}
-  const placed=[],leaders=[],pending=[],inside=b=>b[0]>=L+2&&b[2]<=R-2&&b[1]>=T+2&&b[3]<=B-2,free=b=>inside(b)&&!placed.some(p=>hit(p,b))&&!blocks.some(p=>hit(p,b));
-  const label=(name,x,y,anchor)=>`<text class="map-school-label" x="${n(x)}" y="${n(y)}" text-anchor="${anchor}" font-size="${fs}" stroke-width="3">${esc(name)}</text>`;
-  // 1차: 점 바로 옆(오른쪽, 안 되면 왼쪽). 큰 학교부터.
+ const wr=overlay.getBoundingClientRect();if(!wr.width||!wr.height)return;
+ const P=(x,y)=>[m.a*x+m.c*y+m.e-wr.left,m.b*x+m.d*y+m.f-wr.top];
+ const small=mapPx<500,show=svg.dataset.focus||deep,schools=[],places=[],space=labelSpace(wr.width,wr.height);
+ const control=svg.closest('.map-wrap').querySelector('.map-zoom').getBoundingClientRect();
+ space.add([control.left-wr.left-4,control.top-wr.top-4,control.right-wr.left+4,control.bottom-wr.top+4]);
+ const visible=(x,y,r=0)=>x>=-r&&x<=wr.width+r&&y>=-r&&y<=wr.height+r;
+ if(show){
   for(const s of mapLabels.schools){
-   const [x,y]=P(s.x,s.y);if(x<L||x>R||y<T||y>B)continue;
-   const w=s.name.length*fs*.95+2;let done=false;
-   for(const side of [1,-1]){
-    const x0=side>0?x+s.px+3:x-s.px-3-w,box=[x0,y-lh/2,x0+w,y+lh/2];
-    if(!free(box))continue;
-    placed.push(box);out.push(label(s.name,side>0?x+s.px+3:x-s.px-3,y,side>0?'start':'end'));done=true;break;
-   }
-   if(!done)pending.push({s,x,y,w});
+   const [x,y]=P(s.x,s.y),r=s.px+1.5;
+   if(!visible(x,y,r))continue;
+   const dot=[x-r,y-r,x+r,y+r];space.add(dot);
+   if(s.name&&visible(x,y))schools.push({name:s.name,x,y,r,dot,cls:'map-school-label',size:small?12:13,stroke:3});
   }
-  // 2차: 옆자리가 없던 학교는 조금 떨어진 빈 곳(26·44·64px, 12방향)에 놓고 지시선으로 잇는다.
-  // 지시선이 다른 이름표·점을 가로지르는 자리는 쓰지 않고, 그은 선 위에는 다른 이름표를 놓지 않는다.
-  const angles=[0,180,-35,35,145,-145,-65,65,115,-115,-90,90].map(d=>d*Math.PI/180);
-  const crosses=(x1,y1,x2,y2)=>{for(let t=.12;t<=1;t+=.11){const px=x1+(x2-x1)*t,py=y1+(y2-y1)*t,b=[px-1,py-1,px+1,py+1];if(placed.some(p=>hit(p,b))||blocks.some(p=>hit(p,b)))return true;}return false;};
-  for(const {s,x,y,w} of pending){
-   let done=false;
-   for(const d of [26,44,64]){
-    for(const a of angles){
-     const cos=Math.cos(a),sin=Math.sin(a),ex=x+cos*(s.px+d),ey=y+sin*(s.px+d),side=cos>.3?1:cos<-.3?-1:0;
-     const x0=side>0?ex+2:side<0?ex-2-w:ex-w/2,y0=side?ey-lh/2:sin>0?ey:ey-lh,box=[x0,y0,x0+w,y0+lh];
-     const sx=x+cos*s.px,sy=y+sin*s.px;
-     if(!free(box)||crosses(sx,sy,ex,ey))continue;
-     placed.push(box);leaders.push(`<line class="map-leader-halo" x1="${n(sx)}" y1="${n(sy)}" x2="${n(ex)}" y2="${n(ey)}"/><line class="map-leader" x1="${n(sx)}" y1="${n(sy)}" x2="${n(ex)}" y2="${n(ey)}"/>`);
-     for(let t=.12;t<=1;t+=.11){const px=sx+(ex-sx)*t,py=sy+(ey-sy)*t;blocks.push([px-1.5,py-1.5,px+1.5,py+1.5]);}
-     out.push(label(s.name,side>0?ex+2:side<0?ex-2:ex,y0+lh/2,side>0?'start':side<0?'end':'middle'));done=true;break;
-    }
-    if(done)break;
-   }
+  for(const t of mapLabels.towns){
+   const [x,y]=P(t.x,t.y);
+   if(visible(x,y))places.push({name:t.name,x,y,cls:'map-town-label',size:small?11:12,stroke:3});
   }
-  // 읍·면 이름: 학교 이름표를 다 놓은 뒤 남는 자리에만(학교 이름을 가리지 않게).
-  const tfs=small?11:12;
-  // 기준점(읍·면 안쪽 점) 자리가 차 있으면 위아래·좌우로 조금씩 옮겨 본다.
-  const nudges=[[0,0],[0,-20],[0,20],[-36,0],[36,0],[0,-40],[0,40]];
-  for(const t of mapLabels.towns){const [tx,ty]=P(t.x,t.y),w=t.name.length*tfs*.95;for(const [dx,dy] of nudges){const x=tx+dx,y=ty+dy,box=[x-w/2,y-tfs*.7,x+w/2,y+tfs*.7];if(!free(box))continue;placed.push(box);out.push(`<text class="map-town-label" x="${n(x)}" y="${n(y)}" font-size="${tfs}" stroke-width="3">${esc(t.name)}</text>`);break;}}
-  out.unshift(...leaders);// 선은 이름표 아래에 깐다.
  }
- overlay.innerHTML=out.join('');
+ for(const d of mapLabels.districts){
+  const [x,y]=P(d.x,d.y);
+  if(visible(x,y))places.push({name:d.name,x,y,cls:'map-label'+(d.dim?' is-dim':''),size:small?12:13.5,stroke:3.5});
+ }
+ overlay.setAttribute('viewBox',`0 0 ${wr.width} ${wr.height}`);
+ measureMapLabels(overlay,[...schools,...places]);
+ overlay.innerHTML=placeMapLabels(space,schools,places);
 }
 // --- 지도 내보내기(PNG·SVG): 지금 보이는 범위(확대·이동 포함)의 지도와 덧층 이름표를 한 장으로 합치고 제목·범례·출처를 붙인다.
 // 내려받은 파일에는 페이지 CSS가 없으므로 계산된 모양을 SVG 표현 속성(fill·stroke 등)으로 요소마다 옮겨 적는다(style 속성은 CSP에 걸린다).

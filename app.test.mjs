@@ -9,10 +9,11 @@ import {inside,projector,ringsOf} from './scripts/build-zones.mjs';
 const source=(await readFile(new URL('./public/app.js',import.meta.url),'utf8'))
  .replace(/^import .*;\n/gm,'').split('const initialUrl=readUrl();')[0];
 const school={SD_SCHUL_CODE:'7800001',ATPT_OFCDC_SC_CODE:'K10',SCHUL_NM:'테스트초등학교',SCHUL_KND_SC_NM:'초등학교',ORG_RDNMA:'강원특별자치도 고성군 테스트로 1'};
-function app(fetcher=async()=>({ok:true,json:async()=>({rows:[]})})){
+function app(fetcher=async()=>({ok:true,json:async()=>({rows:[]})}),getItem=()=>null){
  const nodes=new Map();
  const node=key=>{if(!nodes.has(key))nodes.set(key,{value:'',textContent:'',innerHTML:'',hidden:false,dataset:{},classList:{toggle(){},add(){},remove(){}},addEventListener(){},setAttribute(){},focus(){},querySelector(){return null;},querySelectorAll(){return [];}});return nodes.get(key);};
  const context=vm.createContext({config:{},school,fetch:fetcher,AbortController,AbortSignal,URLSearchParams,URL,setTimeout,clearTimeout,Date,writes:[],localStorage:{getItem(){return null;},setItem(){}},window:{addEventListener(){},scrollTo(){}},location:{hash:'',pathname:'/'},document:{querySelector:node,querySelectorAll(){return [];},addEventListener(){}}});
+ context.localStorage.getItem=getItem;
  const run=code=>vm.runInContext(code,context);
  run(source);
  run("render=()=>{};renderDistricts=()=>{};renderBasis=()=>{};loadAlrimi=async()=>{};store.get=async()=>null;store.set=(key,value)=>writes.push({key,value});state.demo=false;state.loadedDistrict='고성군';state.schools=[school];state.allSchools=[school];");
@@ -224,6 +225,36 @@ test('날짜별 일정 목록은 날짜를 한 번만 표시하고 같은 날의
  assert.match(html,/data-event="2"/);
  assert.match(html,/입학 안내 &lt;1학년&gt;/);
  assert.doesNotMatch(html,/다른 일정/);
+});
+
+test('지형 음영은 기본으로 끄고 직접 켠 경우에만 복원한다',()=>{
+ for(const value of [null,'0','1','unknown']){
+  const a=app(undefined,key=>key==='mapRelief'?value:null);
+  assert.equal(a.state.mapRelief,value==='1');
+  assert.ok(a.run('reliefToggle()').includes('aria-checked="'+(value==='1')+'"'));
+  if(value!=='1')assert.equal(a.run('reliefMark()'),'');
+ }
+ assert.equal(app(undefined,()=>{throw Error('저장소 사용 불가');}).state.mapRelief,false);
+});
+
+test('같은 위치의 학교 이름은 서로 떨어뜨리고 점과 조작 버튼을 피한다',()=>{
+ const a=app();
+ const html=a.run(`(()=>{
+  const space=labelSpace(270,160),dot=[124,74,136,86];
+  space.add(dot);
+  space.add([204,2,268,110]);
+  const schools=['가초','나중','다산고'].map(name=>({name,x:130,y:80,r:6,dot,cls:'map-school-label',size:13,stroke:3,w:26,h:11,dx:0,dy:0}));
+  return placeMapLabels(space,schools,[]);
+ })()`);
+ const boxes=Array.from(html.matchAll(/<text [^>]*x="([\d.]+)" y="([\d.]+)"/g),([,x,y])=>[+x-26,+y-11,+x+26,+y+11]);
+ assert.equal(boxes.length,3);
+ assert.match(html,/class="map-leader"/);
+ const occupied=[[124,74,136,86],[204,2,268,110]];
+ for(const [l,t,r,b] of boxes){
+  assert.ok(l>=2&&r<=268&&t>=2&&b<=158);
+  assert.ok(occupied.every(([x,y,u,v])=>r<=x||b<=y||l>=u||t>=v));
+  occupied.push([l,t,r,b]);
+ }
 });
 
 test('고성군은 행정구역 원본을 유지하고 지도에서만 연안 바다를 제외한다',async()=>{
