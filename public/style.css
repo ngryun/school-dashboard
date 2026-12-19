@@ -1,4 +1,4 @@
-/* 학교모아 · design tokens
+/* 학교지표 · design tokens
    화면 틀은 설악고 신청 통합 시스템(seolak_club)의 언어를 따른다: 옅은 청색 그라데이션 바탕 위에 떠 있는 흰 카드,
    12px 모서리와 부드러운 그림자, 파란 선택 상태. */
 :root{
@@ -805,6 +805,7 @@ dialog table{min-width:480px}
 /* 태블릿 세로(761~900px): 왼쪽 메뉴가 본문을 눌러 달력이 더 좁아지므로 메뉴를 위쪽 한 줄 탭으로 올린다.
    묶음마다 flex 한 줄이고(관내 학교 4 | 지역·시도 비교 2) 둘째 묶음 앞에 세로선을 둔다. 묶음 폭 비율(flex 4와 2)은 묶음 안 항목 수와 같게 두어 여섯 칸이 같은 폭이 된다 — 메뉴 수가 바뀌면 이 두 숫자만 고친다. */
 @media(max-width:900px){
+  .brand-bi{height:32px}
   .layout{grid-template-columns:minmax(0,1fr)}
   .side{position:static;flex-direction:row;gap:0;padding:5px}
   .nav-label,.side-foot{display:none}

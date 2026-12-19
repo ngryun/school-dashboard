@@ -787,7 +787,7 @@ function schoolMap(){
  const pending=alrimiAllBusy?'학교알리미 공시를 맞추는 중이라 일부 학교가 아직 보이지 않습니다. · ':'';
  const shownN=focus?dots.filter(d=>districtOf(d.s)===focus).length:dots.length;
  const note=`${pending}<b>${fmt(shownN)}</b>개교 표시${missing&&!alrimiAllBusy?` · 위치 미확인 ${fmt(missing)}개교(공시 자료와 이어지지 않았거나 좌표 없음)`:''}. 점을 누르면 학교 정보, 시·군·구를 누르면 그 지역으로 확대합니다. 지도 안에서는 +/− 버튼이나 ⌘(Ctrl)+스크롤·핀치로 확대하고 끌어서 옮깁니다. 경계는 통계청 행정동 경계${ver?`(${ver} 기준)`:''}를 시·군·구로 합쳤고, 위치는 학교알리미 학교기본정보 좌표입니다.${state.mapRelief?' '+reliefSource+'.':''}${zoneNote}${coastCredit(shape)}`;
- mapExportInfo={title:(focus?sidoNameOf(state.loadedOffice)+' '+focus:sidoNameOf(state.loadedOffice))+' 학교 지도',sub:`${fmt(shownN)}개교${scale&&!focus?' · 시·군·구 색: '+mLabel:''} · 점 크기: 학생 수`,source:`위치: 학교알리미 학교기본정보 좌표 · 학생 수: 학교알리미 공시 · 경계: 통계청 행정동 경계${ver?`(${ver} 기준)`:''}를 시·군·구로 합침${state.mapRelief?' · '+reliefSource:''}${zones.length?' · '+zoneSource(zoneData):''}${shape.districts.some(d=>d.land)?' · 고성군 해안선: OpenFreeMap © OpenMapTiles · © OpenStreetMap contributors (openstreetmap.org/copyright)':''} · 학교모아 ${ymd(now).replace(/^(\d{4})(\d\d)(\d\d)$/,(m,y,mo,d)=>`${y}.${+mo}.${+d}`)} 저장`,file:`${state.demo?'데모_':''}${sidoNameOf(state.loadedOffice)}${focus?'_'+focus:''}_학교지도_${ymd(now)}`};
+ mapExportInfo={title:(focus?sidoNameOf(state.loadedOffice)+' '+focus:sidoNameOf(state.loadedOffice))+' 학교 지도',sub:`${fmt(shownN)}개교${scale&&!focus?' · 시·군·구 색: '+mLabel:''} · 점 크기: 학생 수`,source:`위치: 학교알리미 학교기본정보 좌표 · 학생 수: 학교알리미 공시 · 경계: 통계청 행정동 경계${ver?`(${ver} 기준)`:''}를 시·군·구로 합침${state.mapRelief?' · '+reliefSource:''}${zones.length?' · '+zoneSource(zoneData):''}${shape.districts.some(d=>d.land)?' · 고성군 해안선: OpenFreeMap © OpenMapTiles · © OpenStreetMap contributors (openstreetmap.org/copyright)':''} · 학교지표 ${ymd(now).replace(/^(\d{4})(\d\d)(\d\d)$/,(m,y,mo,d)=>`${y}.${+mo}.${+d}`)} 저장`,file:`${state.demo?'데모_':''}${sidoNameOf(state.loadedOffice)}${focus?'_'+focus:''}_학교지도_${ymd(now)}`};
  const mapCard=chartCard({title:(focus||'전체 지역')+' 지도',caption:`${fmt(shownN)}개교 · 학교알리미 공시`,body:toolbar+zoneLegend+svg+`<div class="map-legend">${ramp}${sizes}</div>`,note,span:12});
  return `<div class="overview">${mapCard}${focus?mapFocusCard(byName.get(focus)):mapRankCard(rows,metric,scale)}</div>`;
 }
@@ -980,7 +980,7 @@ $('#overview').addEventListener('click',e=>{const dot=e.target.closest('[data-mi
 // 화면 이름과 부제. 키 순서는 왼쪽 메뉴 순서와 같다: 관내 학교(고른 지역을 따르는 네 화면) → 지역·시도 비교(관할 지역을 고르지 않고 모든 시·군·구나 시도를 나란히 놓는 두 화면).
 const viewText={overview:['한눈에 보기','관내 학교의 규모와 구성, 학교 일정, 초등 입학 예정을 한 화면에서 확인하세요.'],map:['학교 지도','관내 학교의 위치와 규모를 시·군·구 지도 위에서 확인하세요. 시·군·구를 누르면 그 지역으로 확대합니다.'],schools:['학교별 현황','학교마다 학급·학생·교사 수와 학교 일정을 카드나 표로 확인하세요.'],calendar:['학사일정','관내 학교의 학사일정을 달력과 목록으로 확인하세요.'],districts:['지역 비교','교육청 안의 시·군·구를 학생 규모, 소규모 학교 비율, 입학 예정, 학생 증감으로 나란히 비교하세요.'],offices:['시도 비교','전국 시도교육청을 학생 규모, 소규모 학교 비율, 입학 예정, 학생 증감으로 나란히 비교하세요.']};
 function setHeading(){
- const [title,subtitle]=viewText[state.view];$('#heading').textContent=title;$('#subtitle').textContent=subtitle;document.title=title+' · 학교모아';
+ const [title,subtitle]=viewText[state.view];$('#heading').textContent=title;$('#subtitle').textContent=subtitle;document.title=title+' · 학교지표';
  document.querySelectorAll('.nav[data-view]').forEach(b=>{const on=b.dataset.view===state.view;b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');});
 }
 function renderOffices(){
