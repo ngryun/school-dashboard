@@ -26,6 +26,10 @@ test('특수학교 총계 열과 추가 항목(전입·전출, 성별, 직원)�
  const more=mergeMore({'10':[{SCHUL_CODE:'A',MVIN_SUM:5,MVT_SUM:10}],'63':[{SCHUL_CODE:'A',COL_MSUM:29,COL_WSUM:23},{SCHUL_CODE:'S',COL_MSUM4:100,COL_WSUM4:36}],'68':[{SCHUL_CODE:'A',SUM_1:4,SUM_2:0,SUM_3:9}]});
  assert.deepEqual(more.A,[5,10,29,23,4,0,9]);
  assert.deepEqual(more.S,[null,null,100,36,null,null,null]);
+ // 51 입학생 현황(초등): 합계 열(SU…_BOY_FGR)은 남녀 합계다. 입학생이 없는 학교는 0으로 남긴다.
+ const entrants=mergeMore({'10':[{SCHUL_CODE:'E',MVIN_SUM:1,MVT_SUM:2}],'51':[{SCHUL_CODE:'E',BEAGE_BOY_FGR:19,SUBEAGE_BOY_FGR:36,SUHEST_AWA_LTAGE_BOY_FGR:1,SUELPD_ETRC_BOY_FGR:0,TOT_SUM:37},{SCHUL_CODE:'Z',SUBEAGE_BOY_FGR:0,SUHEST_AWA_LTAGE_BOY_FGR:0,SUELPD_ETRC_BOY_FGR:0}]});
+ assert.deepEqual(entrants.E,[1,2,null,null,null,null,null,36,1,0]);
+ assert.deepEqual(entrants.Z,[null,null,null,null,null,null,null,0,0,0]);
 });
 
 test('요약은 연도별 합계에 그해 학생이 있던 폐교도 넣고 전입·전출·성별 합계를 낸다',()=>{

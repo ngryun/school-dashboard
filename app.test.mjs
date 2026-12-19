@@ -290,3 +290,22 @@ test('지역 비교표의 지역명과 학교 보기 링크는 첫 열에 함께
  assert.equal((row.match(/<td\b/g)||[]).length,a.run('compareCols.length'));
  assert.match(row,/data-group="flow">[^<]*<\/td>\s*$/);
 });
+
+test('초등 입학 예정 카드는 입학생 현황 공시가 있을 때만 적령·유예·조기 입학 구성을 덧붙인다',()=>{
+ const a=app();
+ // 2025년 12월 말 0~7세 인구: 2026년 입학 나이(6세) 21명 → 2032년 입학 나이(0세) 14명.
+ a.run("cohortData={baseYear:2025,lastYear:2032,byOffice:{K10:{districts:{'고성군':[14,15,16,17,18,19,21,22]},total:[14,15,16,17,18,19,21,22],regrouped:[]}},nation:[14,15,16,17,18,19,21,22]};");
+ const card=entrants=>{a.run(`alrimiStats.set(school.SD_SCHUL_CODE,{year:'2026',grades:[{label:'1학년',students:20}],more:${JSON.stringify({entrants})}})`);return a.run('cohortCard(state.schools)');};
+ const html=card({year:'2026',onAge:19,late:1,early:0});
+ assert.match(html,/<dt>올해 초1 재학<\/dt><dd><b>20<\/b>명 · 같은 나이 주민등록 인구의 95\.2%<\/dd>/);
+ assert.match(html,/<dt>올해 입학생<\/dt><dd title="[^"]*입학생 20명 중 적령 19명, 유예 및 과령 1명, 조기 입학 0명">적령 <b>95\.0<\/b>% · 유예·과령 <b>1<\/b>명 · 조기 <b>0<\/b>명<\/dd>/);
+ assert.match(html,/입학생 현황 공시로/);
+ // 입학생 공시가 다른 해이면 그 연도를 적는다.
+ assert.match(card({year:'2025',onAge:20,late:0,early:0}),/<dt>2025년 입학생<\/dt>/);
+ // 공시가 없거나(중계 모드·예전 스냅숏) 입학생이 0명이면 줄과 설명을 모두 뺀다.
+ for(const entrants of [null,{year:'2026',onAge:0,late:0,early:0}]){
+  const plain=card(entrants);
+  assert.doesNotMatch(plain,/입학생<\/dt>|입학생 현황/);
+  assert.match(plain,/<dt>올해 초1 재학<\/dt>/);
+ }
+});

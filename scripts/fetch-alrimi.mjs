@@ -2,7 +2,7 @@
 //  - 09 학년별·학급별 학생수(students), 22 직위별 교원 현황(staff): 최신 공시 1개 연도, 화면이 읽는 열만.
 //  - history: 09의 학교별 [학생, 학급, 교사]를 연도마다 쌓은 이력. OpenAPI는 최근 3년만 주므로
 //    이전 파일의 이력을 읽어 합친다(해마다 실행하면 4년, 5년으로 늘어난다). 최신 연도에 없는 학교(폐교·통합)는 gone에 이름·지역을 남긴다.
-//  - more: 10 전입·전출, 63 성별 학생수, 68 직원 현황의 학교별 합계.
+//  - more: 10 전입·전출, 63 성별 학생수, 68 직원 현황의 학교별 합계와 51 입학생 현황(초등학교만: 적령·유예 및 과령·조기 입학 아동 수).
 // 학교알리미는 Cloudflare 같은 해외 클라우드에서 오는 접속을 대부분 끊어(2026-10-04 Worker 시험 8회 중 7회 연결 실패)
 // 실시간 중계가 불안정하다. 공시는 연 1회(4월 1일 기준) 바뀌므로 국내 PC에서 공시 갱신 뒤 한 번 실행해 커밋한다.
 // 사용: npm run fetch:alrimi  (.env의 ALRIMI_API_KEY 사용, 올해 공시가 없으면 작년 공시)
@@ -51,12 +51,14 @@ export function mergeHistory(prev, byYear, latestYear) {
   return { years, schools, gone };
 }
 
-// 10·63·68 → {정보공시 학교코드: [전입, 전출, 남학생, 여학생, 일반직, 별정직, 교육공무직]}. 받지 못한 항목은 null.
+// 10·63·68·51 → {정보공시 학교코드: [전입, 전출, 남학생, 여학생, 일반직, 별정직, 교육공무직, 적령, 유예 및 과령, 조기 입학]}. 받지 못한 항목은 null.
+// 51(입학생 현황)은 초등학교만 받으므로 다른 학교급의 배열은 7칸에서 끝난다. 51의 합계 열 이름은 BOY가 붙어 있어도 남녀 합계다.
 export function mergeMore(parts) {
   const schools = {}, slot = (code, i, v) => { (schools[code] ??= Array(7).fill(null))[i] = v; };
   for (const r of parts['10'] || []) { const c = String(r.SCHUL_CODE || ''); if (!c) continue; slot(c, 0, n(r.MVIN_SUM)); slot(c, 1, n(r.MVT_SUM)); }
   for (const r of parts['63'] || []) { const c = String(r.SCHUL_CODE || ''); if (!c) continue; slot(c, 2, first(r, 'COL_MSUM4', 'COL_MSUM')); slot(c, 3, first(r, 'COL_WSUM4', 'COL_WSUM')); }
   for (const r of parts['68'] || []) { const c = String(r.SCHUL_CODE || ''); if (!c) continue; slot(c, 4, n(r.SUM_1)); slot(c, 5, n(r.SUM_2)); slot(c, 6, n(r.SUM_3)); }
+  for (const r of parts['51'] || []) { const c = String(r.SCHUL_CODE || ''); if (!c) continue; slot(c, 7, n(r.SUBEAGE_BOY_FGR)); slot(c, 8, n(r.SUHEST_AWA_LTAGE_BOY_FGR)); slot(c, 9, n(r.SUELPD_ETRC_BOY_FGR)); }
   return schools;
 }
 
@@ -82,11 +84,11 @@ async function main() {
         for (let y = year - 1; y > year - API_YEARS; y--) { const rows = await get('09', sido, kind, y); if (rows.length) byYear[y] = rows; }
         const history = mergeHistory((await readJson(new URL(id + '.json', out)))?.history, byYear, students.year);
         const parts = {}, moreYears = {};
-        for (const t of ['10', '63', '68']) { const r = await latest(t, sido, kind, [year, year - 1]); parts[t] = r.rows; if (r.year) moreYears[t] = r.year; }
+        for (const t of kind === '02' ? ['10', '63', '68', '51'] : ['10', '63', '68']) { const r = await latest(t, sido, kind, [year, year - 1]); parts[t] = r.rows; if (r.year) moreYears[t] = r.year; }
         const more = { years: moreYears, schools: mergeMore(parts) };
         await writeFile(new URL(id + '.json', out), JSON.stringify({ year: students.year, staffYear: staff.year, students: trim(students.rows, keep['09']), staff: trim(staff.rows, keep['22']), history, more }));
         files[id] = students.year;
-        console.log(`${name} ${kind}: ${students.year} 공시 ${students.rows.length}개교 · 교원 ${staff.rows.length}개교 · 이력 ${history.years.join('·')}(폐교·통합 ${Object.keys(history.gone).length}) · 전출입 ${parts['10'].length} · 성별 ${parts['63'].length} · 직원 ${parts['68'].length}`);
+        console.log(`${name} ${kind}: ${students.year} 공시 ${students.rows.length}개교 · 교원 ${staff.rows.length}개교 · 이력 ${history.years.join('·')}(폐교·통합 ${Object.keys(history.gone).length}) · 전출입 ${parts['10'].length} · 성별 ${parts['63'].length} · 직원 ${parts['68'].length}` + (parts['51'] ? ` · 입학생 ${parts['51'].length}` : ''));
       } catch (error) {
         failed++;
         console.error(`${name} ${kind}: ${error.message} (이전 파일 유지)`);

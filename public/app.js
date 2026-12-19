@@ -91,12 +91,13 @@ const specialCols=[['유치원','유',1,1],['유치원 순회학급','유순회'
 function parseStudents(r){const grades=[],kind=String(r.SCHUL_KND_SC_CODE),span=kind==='02'?6:3;for(const [label,short,i,isGrade] of (kind==='05'?specialCols:regularCols)){const c=num(r['COL_C'+i]),s=num(r['COL_S'+i]),keep=kind!=='05'&&isGrade&&i<=span;if(c||s||keep)grades.push({label,short,isGrade:!!isGrade,classes:c??(keep?0:null),students:s??(keep?0:null),perClass:num(r['COL_'+i])});}return {students:pick(r,'COL_S_SUM','COL_SUM_S4'),classes:pick(r,'COL_C_SUM','COL_SUM_C4'),perClass:pick(r,'COL_SUM','COL_SUM_4'),teachers:num(r.TEACH_CNT),perTeacher:num(r.TEACH_CAL),grades,code:String(r.SCHUL_CODE||'')};}
 const staffPositions=[['교장','COL_1'],['교감','COL_2'],['수석교사','COL_15'],['보직교사','COL_3'],['일반교사','COL_4'],['특수교사','COL_5'],['전문상담교사','COL_6'],['사서교사','COL_7'],['실기교사','COL_8'],['보건교사','COL_9'],['영양교사','COL_10'],['기간제교사','COL_11'],['강사','COL_13'],['원어민강사','COL_14']];
 function parseStaff(r){return {total:num(r.COL_S),leave:num(r.COL_R_SUM),positions:staffPositions.map(([label,key])=>[label,num(r[key])]).filter(([,n])=>n)};}
-// --- 공시 이력·추가 항목(스냅숏 전용): history는 학교별 [학생, 학급, 교사]를 연도마다 쌓은 것, more는 전입·전출(10)·성별 학생수(63)·직원 현황(68) 합계다.
+// --- 공시 이력·추가 항목(스냅숏 전용): history는 학교별 [학생, 학급, 교사]를 연도마다 쌓은 것, more는 전입·전출(10)·성별 학생수(63)·직원 현황(68) 합계와
+// 초등학교 입학생 현황(51: 적령·유예 및 과령·조기 입학 아동 수)이다.
 // 중계 모드에는 없으므로 이 값을 쓰는 표시는 값이 없을 때 '—'나 생략으로 물러난다.
 const alrimiGone=new Map(); // 교육청|정보공시 학교코드 → 최신 공시에 없는 학교(폐교·통합)의 {name,addr,type,trend}
 const kindNames=Object.fromEntries(Object.entries(kindCodes).map(([t,c])=>[c,t]));
 const trendOf=(history,code)=>{const list=history?.schools?.[code];return list?history.years.map((year,i)=>list[i]&&{year,students:list[i][0],classes:list[i][1],teachers:list[i][2]}).filter(Boolean):[];};
-function snapshotExtras(src,r){const code=String(r.SCHUL_CODE||''),m=src?.more?.schools?.[code],y=src?.more?.years||{};return {trend:trendOf(src?.history,code),more:m?{moveYear:y['10']||'',moveIn:y['10']?m[0]:null,moveOut:y['10']?m[1]:null,male:y['63']?m[2]:null,female:y['63']?m[3]:null,workers:y['68']&&m[4]!=null?[m[4]||0,m[5]||0,m[6]||0]:null}:null};}
+function snapshotExtras(src,r){const code=String(r.SCHUL_CODE||''),m=src?.more?.schools?.[code],y=src?.more?.years||{};return {trend:trendOf(src?.history,code),more:m?{moveYear:y['10']||'',moveIn:y['10']?m[0]:null,moveOut:y['10']?m[1]:null,male:y['63']?m[2]:null,female:y['63']?m[3]:null,workers:y['68']&&m[4]!=null?[m[4]||0,m[5]||0,m[6]||0]:null,entrants:y['51']&&m[7]!=null?{year:y['51'],onAge:m[7],late:m[8]||0,early:m[9]||0}:null}:null};}
 function noteGone(office,kind,history){for(const [code,[name,addr]] of Object.entries(history?.gone||{}))alrimiGone.set(office+'|'+code,{name,addr:String(addr||'').split(/\s+/),type:kindNames[kind],trend:trendOf(history,code)});}
 const signed=n=>n==null?'—':(n>0?'+':n<0?'−':'')+Math.abs(n).toLocaleString('ko-KR');
 const signedPct=v=>v==null?'—':(v>0?'+':v<0?'−':'')+Math.abs(v*100).toFixed(1)+'%';
@@ -337,6 +338,7 @@ function overviewCards(items,evList){
 }
 // 초등 입학 예정: 올해 초1이 입학한 해부터 6년 뒤까지, 그 해에 입학하는 나이의 주민등록 인구를 해마다 막대 하나로 그린다(같은 눈금, 0부터).
 // 올해 초1 재학생(공시)은 학교 소재지 기준이라 막대에 섞지 않고 왼쪽 요약에 따로 적는다.
+// 입학생 구성(입학생 현황 공시: 적령·유예 및 과령·조기)은 '출생 연도 + 7 = 입학 연도' 가정이 실제로 얼마나 맞는지 보여 준다.
 function cohortCard(items){
  const from=cohortFrom(),{series,ratio:rate}=cohortOf(cohortAges(state.loadedOffice,state.loadedDistrict),from);
  if(rate==null)return '';
@@ -349,10 +351,14 @@ function cohortCard(items){
   return `<li title="${year-7}년생 · ${fmt(n)}명 · ${i?from+'년 대비 '+change:'올해 초1 기준'}"><span class="cohort-year">${year}년<small>${change}</small></span><div class="cohort-plot"><b>${fmt(n)}<small>명</small></b><svg aria-hidden="true" width="${extent}" height="${extent}"><rect width="100%" height="100%"/></svg></div></li>`;
  }).join('');
  const refs=[state.loadedDistrict?[officeShort[state.loadedOffice]+' 전체',cohortOf(office.total,from).ratio]:null,['전국',cohortOf(cohortData.nation,from).ratio]].filter(r=>r&&r[1]!=null);
- let g1=0;for(const s of items)if(s.SCHUL_KND_SC_NM==='초등학교')g1+=alrimiStats.get(s.SD_SCHUL_CODE)?.grades?.find(g=>g.label==='1학년')?.students||0;
- const stat=`<div class="cohort-stat"><span class="kpi-label">${last.year}년 입학 예정 ÷ ${from}년 입학</span><strong>${(rate*100).toFixed(1)}<small>%</small></strong><span class="kpi-sub"><span>${fmt(first.n)}명 → ${fmt(last.n)}명</span>${refs.length?`<span class="kpi-ref" title="입학 예정 비 기준값 · 주민등록 인구">${refs.map(([l,v])=>`${esc(l)} <b>${ratio(v)}</b>`).join(' · ')}</span>`:''}</span>${g1?`<dl class="defs"><dt>올해 초1 재학</dt><dd><b>${fmt(g1)}</b>명 · 같은 나이 주민등록 인구의 ${pct(g1,first.n)}%</dd></dl>`:''}</div>`;
+ let g1=0,ent=null;
+ for(const s of items)if(s.SCHUL_KND_SC_NM==='초등학교'){const st=alrimiStats.get(s.SD_SCHUL_CODE),e=st?.more?.entrants;g1+=st?.grades?.find(g=>g.label==='1학년')?.students||0;if(e){ent??={year:e.year,onAge:0,late:0,early:0,schools:0};ent.onAge+=e.onAge;ent.late+=e.late;ent.early+=e.early;ent.schools++;}}
+ const entTotal=ent?ent.onAge+ent.late+ent.early:0;
+ const entRow=entTotal?`<dt>${Number(ent.year)===from?'올해':esc(ent.year)+'년'} 입학생</dt><dd title="${esc(`학교알리미 입학생 현황(${ent.year} 공시, ${fmt(ent.schools)}개교) · 입학생 ${fmt(entTotal)}명 중 적령 ${fmt(ent.onAge)}명, 유예 및 과령 ${fmt(ent.late)}명, 조기 입학 ${fmt(ent.early)}명`)}">적령 <b>${pct(ent.onAge,entTotal)}</b>% · 유예·과령 <b>${fmt(ent.late)}</b>명 · 조기 <b>${fmt(ent.early)}</b>명</dd>`:'';
+ const defs=g1||entRow?`<dl class="defs">${g1?`<dt>올해 초1 재학</dt><dd><b>${fmt(g1)}</b>명 · 같은 나이 주민등록 인구의 ${pct(g1,first.n)}%</dd>`:''}${entRow}</dl>`:'';
+ const stat=`<div class="cohort-stat"><span class="kpi-label">${last.year}년 입학 예정 ÷ ${from}년 입학</span><strong>${(rate*100).toFixed(1)}<small>%</small></strong><span class="kpi-sub"><span>${fmt(first.n)}명 → ${fmt(last.n)}명</span>${refs.length?`<span class="kpi-ref" title="입학 예정 비 기준값 · 주민등록 인구">${refs.map(([l,v])=>`${esc(l)} <b>${ratio(v)}</b>`).join(' · ')}</span>`:''}</span>${defs}</div>`;
  const regrouped=office.regrouped.length&&(!state.loadedDistrict||office.regrouped.includes(state.loadedDistrict))?` ${office.regrouped.join('·')}는 구 개편 전 읍·면·동 인구를 새 구로 다시 묶은 값입니다.`:'';
- return chartCard({title:'초등 입학 예정',caption:`${scope} · 주민등록 인구 ${cohortData.baseYear}년 12월 말`,body:`<div class="cohort-split">${stat}<ul class="cohort-years" aria-label="입학 연도별 인구와 ${from}년 대비 증감률">${columns}</ul></div>`,note:`입학 연도는 출생 연도 + 7로 잡았습니다(${from-7}년생 → ${from}년 입학). 주민등록지 기준이라 학교 소재지 기준인 재학생 수와 다르고, 입학 전 전출입·취학 유예·조기 입학은 반영되지 않습니다.${regrouped}${state.loadedDistrict?'':' 시·군·구별 값은 <button type="button" class="link-button" data-view="districts">지역 비교</button>에 있습니다.'}`,span:12});
+ return chartCard({title:'초등 입학 예정',caption:`${scope} · 주민등록 인구 ${cohortData.baseYear}년 12월 말`,body:`<div class="cohort-split">${stat}<ul class="cohort-years" aria-label="입학 연도별 인구와 ${from}년 대비 증감률">${columns}</ul></div>`,note:`입학 연도는 출생 연도 + 7(취학 적령)로 잡았습니다(${from-7}년생 → ${from}년 입학). 주민등록지 기준이라 학교 소재지 기준인 재학생 수와 다르고, 입학 전 전출입·취학 유예·조기 입학은 반영되지 않습니다.${entRow?' 입학생 구성은 학교알리미 입학생 현황 공시로, 적령보다 늦게 입학하면 유예·과령, 일찍 입학하면 조기로 셉니다.':''}${regrouped}${state.loadedDistrict?'':' 시·군·구별 값은 <button type="button" class="link-button" data-view="districts">지역 비교</button>에 있습니다.'}`,span:12});
 }
 // 전체 길이로 순위를, 내부 색으로 학교급 구성을 나타낸다. 끝만 둥글게 잘라 작은 조각의 폭을 지킨다.
 function stackedBar(name,label,total,unit,max,kinds){
