@@ -8,7 +8,7 @@ import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, basename } from 'node:path';
-import { addGoseongCoast } from './build-coast.mjs';
+import { addCoasts } from './build-coast.mjs';
 
 const src = process.argv[2];
 if (!src) { console.error('사용: node scripts/build-geo.mjs <HangJeongDong_verYYYYMMDD.geojson>'); process.exit(1); }
@@ -78,7 +78,7 @@ for (const [code, features] of [...byOffice].sort()) {
   // 점선 상자: 옮겨 그린 섬들(옮길 범위 안의 경계)의 실제 범위(옮긴 뒤)를 10단위 넓힌 범위. 지도 밖으로 나가지 않게 자른다.
   const boxes = (insets[code] || []).map(s => { const b = [Infinity, Infinity, -Infinity, -Infinity]; for (const f of features.filter(f => f.properties.name === s.name)) for (const poly of rings(f.geometry)) for (const ring of poly) for (const pt of ring) { if (pt[0] < s.lng[0] || pt[0] > s.lng[1] || pt[1] < s.lat[0] || pt[1] > s.lat[1]) continue; const [x, y] = xy(pt); b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); } const W2 = Math.ceil(spanX * k + pad * 2), H2 = Math.ceil(spanY * k + pad * 2), x = Math.max(1, b[0] - 10), y = Math.max(1, b[1] - 10); return { name: s.name, x: r1(x), y: r1(y), w: r1(Math.min(W2 - 1, b[2] + 10) - x), h: r1(Math.min(H2 - 1, b[3] + 10) - y) }; });
   const file = { source: '통계청 행정동 경계(vuski/admdongkor 가공본)', version, w: Math.ceil(spanX * k + pad * 2), h: Math.ceil(spanY * k + pad * 2), proj, insets: (insets[code] || []).map(({ lng, lat, dx, dy }) => ({ lng, lat, dx, dy })), boxes, districts };
-  if (code === 'K10') addGoseongCoast(file);
+  addCoasts(code, file);
   await writeFile(new URL(code + '.json', out), JSON.stringify(file));
   // 읍·면(동만 있는 시·구는 행정동): 시·군·구마다 {이름, 경로, 이름 위치}. 덩어리가 하나뿐인 곳(세종 일부 등)은 안쪽 경계가 없으므로 뺀다.
   const towns = {};
