@@ -731,7 +731,6 @@ dialog table{min-width:480px}
 .map-town{fill:none;stroke:#8d99ae;stroke-width:1px;stroke-dasharray:4 3;stroke-linejoin:round;vector-effect:non-scaling-stroke;pointer-events:none}
 /* 구역이 없는 곳은 흰 바탕으로 남긴다. 지형 음영이 보이도록 면만 반투명하게 칠한다. */
 .map-svg:has(.map-zones) .map-area.q-focus{filter:none;cursor:inherit}
-.map-svg:has(.map-zones) .map-town{stroke:#a1acbb;stroke-dasharray:3 4}
 .map-zone{fill:var(--el);fill-opacity:.12;stroke:#328b7d;stroke-width:1.2px;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .map-zone.is-shared{fill:#ffb535;fill-opacity:.32;stroke:#b8660a;stroke-width:1.6px;stroke-dasharray:4 2}
 .map-zone:hover{fill-opacity:.28;stroke:var(--el-ink)}

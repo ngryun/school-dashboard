@@ -237,6 +237,36 @@ test('지형 음영은 기본으로 끄고 직접 켠 경우에만 복원한다'
  assert.equal(app(undefined,()=>{throw Error('저장소 사용 불가');}).state.mapRelief,false);
 });
 
+test('고성중·고성고와 이웃한 간성초는 화면 폭이 달라도 각 학교 점이 따로 보인다',()=>{
+ const a=app();
+ // 고성군 지도에 투영한 학교 위치와 학생 수에 따른 점 반지름(여백 포함).
+ const schools=[[597.21,143.06,7.54],[597.10,142.82,7.39],[600.84,142.97,7.78]];
+ for(const width of [330,960,1180]){
+  const original=schools.map(([x,y,r])=>({x:x*width/327.37,y:y*width/327.37,r}));
+  a.context.dots=structuredClone(original);
+  a.run('spreadMapDots(dots)');
+  const dots=a.context.dots;
+  for(const [i,d] of dots.entries()){
+   assert.ok(Math.hypot(d.x-original[i].x,d.y-original[i].y)<=d.r+2.01);
+   for(const b of dots.slice(i+1))assert.ok(Math.hypot(d.x-b.x,d.y-b.y)>=d.r+b.r-.1);
+  }
+  assert.ok(dots[1].y<dots[0].y);
+  assert.ok(dots[2].x>dots[0].x);
+ }
+});
+
+test('좌표가 같은 세 학교도 분리하고 멀리 떨어진 점은 그대로 둔다',()=>{
+ const a=app();
+ const dots=[4,6,7].map(r=>({x:120,y:80,r}));
+ dots.push({x:170,y:80,r:6});
+ a.context.dots=dots;
+ a.run('spreadMapDots(dots)');
+ for(const [i,d] of dots.entries()){
+  for(const b of dots.slice(i+1))assert.ok(Math.hypot(d.x-b.x,d.y-b.y)>=d.r+b.r-.1);
+ }
+ assert.deepEqual([dots[3].x,dots[3].y],[170,80]);
+});
+
 test('같은 위치의 학교 이름은 서로 떨어뜨리고 점과 조작 버튼을 피한다',()=>{
  const a=app();
  const html=a.run(`(()=>{
@@ -278,13 +308,16 @@ test('고성군 통학구역은 인접 경계선 목록 없이도 일반·공동
  const geo=async file=>JSON.parse(await readFile(new URL('./public/geo/'+file,import.meta.url),'utf8'));
  const {zones,base}=await geo('K10-zones.json'),district=zones.고성군;
  a.context.shape=await geo('K10.json');
+ a.context.townFile=await geo('K10-towns.json');
  a.context.zoneFile={zones:{고성군:district},base};
  a.run(`state.loadedOffice='K10';state.mapZones=true;
   mapData={office:'K10',shape,points:{},boxes:new Map(shape.districts.map(d=>[d.name,pathBox(displayPath(d))]))};
-  mapTowns.set('K10',{towns:{}});
+  mapTowns.set('K10',townFile);
   mapZoneFiles.set('K10',zoneFile);`);
  const html=a.run('schoolMap()');
  assert.match(html,/clip-path="url\(#map-coast\)"[\s\S]*class="map-zones"/);
+ assert.doesNotMatch(html,/class="map-town"/);
+ assert.ok(a.run("['거진읍','간성읍'].every(name=>mapLabels.towns.some(t=>t.name===name))"));
  assert.ok(html.includes(`class="map-focus" d="${a.context.shape.districts.find(d=>d.name==='고성군').land}"`));
  const paths=[...html.matchAll(/<path class="map-zone( is-shared)?" d="([^"]+)" fill-rule="evenodd" data-map-zone="(\d+)"/g)];
  assert.equal(paths.length,district.length);
@@ -296,8 +329,11 @@ test('고성군 통학구역은 인접 경계선 목록 없이도 일반·공동
   assert.match(d,/Z$/);
  }
  assert.match(a.run("mapTip({dataset:{mapDistrict:'고성군'}})"),/통학구역이 표시되지 않습니다/);
- assert.doesNotMatch(a.run("state.mapZones=false;schoolMap()"),/data-map-zone=|zone-legend/);
+ const off=a.run("state.mapZones=false;schoolMap()");
+ assert.doesNotMatch(off,/data-map-zone=|zone-legend/);
+ assert.match(off,/class="map-town"/);
  assert.doesNotMatch(a.run("mapTip({dataset:{mapDistrict:'고성군'}})"),/통학구역/);
+ assert.match(a.run("state.mapZones=true;mapZoneFiles.set('K10',{zones:{}});schoolMap()"),/class="map-town"/);
 });
 
 test('비교표의 모든 지표는 머리글과 값이 같은 묶음으로 전환된다',()=>{
