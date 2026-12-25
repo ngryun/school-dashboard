@@ -287,6 +287,101 @@ test('같은 위치의 학교 이름은 서로 떨어뜨리고 점과 조작 버
  }
 });
 
+test('빈자리가 없는 학교는 자리를 막은 이름표를 다른 빈자리로 옮기고 그 자리에 놓는다',()=>{
+ const a=app();
+ // 높이 24px 띠에서는 이름표가 점 바로 옆에만 들어간다. 큰 학교(가초)가 오른쪽 자리를 먼저 쓰면 작은 학교(나초)는 놓을 곳이 없다.
+ // 가초 이름표를 가초 왼쪽 빈자리로 옮기면 나초가 그 자리에 들어간다.
+ const html=a.run(`(()=>{
+  const space=labelSpace(150,24);
+  const schools=[['가초',60],['나초',115]].map(([name,x])=>({name,x,y:12,r:5,dot:[x-5,7,x+5,17],cls:'map-school-label',size:13,stroke:3,w:20,h:10,dx:0,dy:0}));
+  for(const s of schools)space.add(s.dot);
+  return placeMapLabels(space,schools,[]);
+ })()`);
+ const at=Object.fromEntries(Array.from(html.matchAll(/<text [^>]*x="([\d.]+)" y="([\d.]+)"[^>]*>([^<]+)</g),([,x,y,name])=>[name,[+x,+y]]));
+ assert.deepEqual(at,{가초:[32,12],나초:[87,12]});
+ assert.doesNotMatch(html,/map-leader/);
+});
+
+test('치운 이름표를 옮길 빈자리가 없으면 그 이름표에도 자리를 만들어 준다',()=>{
+ const a=app();
+ // 높이 24px 띠에 세 학교가 나란히 있다. 가초·나초가 오른쪽 자리를 쓰면 다초는 놓을 곳이 없다.
+ // 다초를 놓으려면 나초 이름표를 왼쪽으로, 그러려면 가초 이름표도 왼쪽으로 옮겨야 한다(두 단계).
+ const html=a.run(`(()=>{
+  const space=labelSpace(180,24);
+  const schools=[['가초',52],['나초',107],['다초',162]].map(([name,x])=>({name,x,y:12,r:5,dot:[x-5,7,x+5,17],cls:'map-school-label',size:13,stroke:3,w:20,h:10,dx:0,dy:0}));
+  for(const s of schools)space.add(s.dot);
+  return placeMapLabels(space,schools,[]);
+ })()`);
+ const at=Object.fromEntries(Array.from(html.matchAll(/<text [^>]*x="([\d.]+)" y="([\d.]+)"[^>]*>([^<]+)</g),([,x,y,name])=>[name,[+x,+y]]));
+ assert.deepEqual(at,{가초:[24,12],나초:[79,12],다초:[134,12]});
+ assert.doesNotMatch(html,/map-leader/);
+});
+
+test('이름표 두 개가 막고 있어도 둘 다 옮길 수 있으면 자리를 만들어 준다',()=>{
+ const a=app();
+ // 먼저 놓인 나초·다초 이름표(점 오른쪽, 위아래 두 줄)가 가고의 하나뿐인 자리(점 왼쪽)를 함께 막는다.
+ // 두 이름표를 각자 점 왼쪽 빈자리로 옮기면 가고가 들어간다.
+ const html=a.run(`(()=>{
+  const space=labelSpace(180,44);
+  const schools=[['나초',60,12,20],['다초',60,32,20],['가고',150,22,30]].map(([name,x,y,w])=>({name,x,y,r:5,dot:[x-5,y-5,x+5,y+5],cls:'map-school-label',size:13,stroke:3,w,h:10,dx:0,dy:0}));
+  for(const s of schools)space.add(s.dot);
+  return placeMapLabels(space,schools,[]);
+ })()`);
+ const at=Object.fromEntries(Array.from(html.matchAll(/<text [^>]*x="([\d.]+)" y="([\d.]+)"[^>]*>([^<]+)</g),([,x,y,name])=>[name,[+x,+y]]));
+ assert.deepEqual(at,{나초:[32,12],다초:[32,32],가고:[112,22]});
+});
+
+test('자리를 만들어 주려면 이미 붙은 이름이 빠져야 할 때는 처음 배치를 유지한다',()=>{
+ const a=app();
+ // 큰 학교(가고)는 오른쪽 한 자리뿐이고, 작은 두 학교(나초·다초)는 그 자리와 겹치는 왼쪽 자리뿐이다.
+ // 가고 이름표를 치우면 작은 두 학교가 놓이지만 가고를 옮길 곳이 없으므로 되돌린다.
+ const place=order=>Array.from(a.run(`(()=>{
+  const space=labelSpace(130,44);
+  const all={가고:[20,22,30],나초:[95,12,20],다초:[95,32,20]};
+  const schools=${JSON.stringify(order)}.map(name=>{const [x,y,w]=all[name];return {name,x,y,r:5,dot:[x-5,y-5,x+5,y+5],cls:'map-school-label',size:13,stroke:3,w,h:10,dx:0,dy:0};});
+  for(const s of schools)space.add(s.dot);
+  return placeMapLabels(space,schools,[]);
+ })()`).matchAll(/<text [^>]*>([^<]+)</g),m=>m[1]);
+ assert.deepEqual(place(['가고','나초','다초']),['가고']);
+ // 같은 학교들을 작은 학교부터 주면 두 곳이 놓인다(위에서 가고를 치우면 실제로 더 많이 놓인다는 확인).
+ assert.deepEqual(place(['나초','다초','가고']),['나초','다초']);
+});
+
+test('고성군 지도(1024px 화면)에서는 21개교 이름이 서로 겹치지 않고 모두 놓인다',()=>{
+ const a=app();
+ // 1024px 화면(지도 754×660px)의 고성군 지도에서 잰 값이다. 학교는 [이름, x, y, 점 반지름+여백, 이름표 반폭], 다른 지역 학교 점은 [x, y, 반지름].
+ // 학생 수 순서로만 놓으면 동광산업과학고·동광중·도학초 이름표에 둘러싸인 동광초가 빠진다.
+ const schools=[['간성초',450.36,361.28,7.78,20.41],['고성중',442.18,361.48,7.54,20.41],['고성고',441.93,360.94,7.39,20.41],['동광산업과학고',521.46,463.93,6.61,42.28],['천진초',535.64,510.26,6.48,20.41],['아야진초',528.15,490.29,6,25.87],['인흥초',529.73,535.53,5.94,20.41],['공현진초',487.13,390.9,5.77,25.87],['거진초',426.06,286.55,5.71,20.41],['동광중',521.68,464.36,5.64,20.41],['거진중',429.29,275.84,5.6,20.41],['도학초',481.58,491.48,5.54,20.41],['동광초',522.97,471.31,5.54,20.41],['죽왕초',502.28,420.09,5.54,20.41],['광산초',395.27,364.84,5.49,20.41],['거진고',431.31,283.6,5.46,20.41],['대진초',405.39,214.31,5.46,20.41],['오호초',510.55,440.94,5.38,20.41],['거성초',438.84,269.42,5.19,20.41],['대진중',414.16,229.45,5.05,20.41],['대진고',414.99,229.3,5.02,20.41]];
+ const others=[[546.91,581.49,9.79],[555.07,591.75,9.69],[561.52,549.59,9.59],[564.94,595.38,9.45],[552.48,576.78,9.39],[546.1,583.11,9.34],[556.26,572.56,9.3],[551.82,599.28,9.26],[563.18,572.25,9.17],[552.32,576.35,8.87],[575.67,595.11,7.94],[562.8,568.19,7.84],[544.99,581.31,7.14],[559.56,578,6.92],[569.29,559.6,6.54],[539.47,556.87,6.47],[575.45,586.11,6.27],[580.86,613.05,5.92],[195.66,543.69,5.78],[533.09,593.14,5.72],[519.43,625.69,5.68],[313.71,586.99,5.68],[243.32,654.14,5.54],[579.73,642.56,5.47],[581.4,643.34,5.38],[8,643.84,5.28],[33.43,579.37,5.24],[555.11,660.95,5.24],[196.61,555.18,5.17],[196.2,616.95,5.1],[35.1,595.83,5.05],[126.73,470.18,4.96],[124.84,477.41,4.87],[27.75,602.14,4.73]];
+ const control=[706,6,748,124],h=10.75;
+ a.context.fixture={schools,others,control,h};
+ // drawMapLabels와 같은 순서: 조작 버튼·다른 지역 점을 예약하고, 겹친 점을 벌린 뒤 이름표를 놓는다.
+ const html=a.run(`(()=>{
+  const space=labelSpace(754,660.48);
+  space.add(fixture.control);
+  for(const [x,y,r] of fixture.others)space.add([x-r,y-r,x+r,y+r]);
+  const schools=fixture.schools.map(([name,x,y,r,w])=>({name,x,y,r,cls:'map-school-label',size:13,stroke:3,w,h:fixture.h,dx:0,dy:0}));
+  spreadMapDots(schools);
+  for(const s of schools){
+   s.shifted=s.x!==s.ox||s.y!==s.oy;
+   s.dot=[s.x-s.r,s.y-s.r,s.x+s.r,s.y+s.r];
+   space.add(s.dot);
+  }
+  return placeMapLabels(space,schools,[]);
+ })()`);
+ const half=new Map(schools.map(([name,,,,w])=>[name,w]));
+ const placed=Array.from(html.matchAll(/<text [^>]*x="([\d.]+)" y="([\d.]+)"[^>]*>([^<]+)</g),([,x,y,name])=>({name,box:[+x-half.get(name),+y-h,+x+half.get(name),+y+h]}));
+ assert.deepEqual(placed.map(p=>p.name).sort(),schools.map(([name])=>name).sort());
+ const occupied=[control];
+ for(const {name,box:[l,t,r,b]} of placed){
+  // 이름표 좌표는 소수 첫째 자리까지 적으므로 그만큼의 오차를 허용한다.
+  assert.ok(occupied.every(([x,y,u,v])=>r<=x+.1||b<=y+.1||l>=u-.1||t>=v-.1),name+' 이름표가 다른 이름표와 겹친다');
+  occupied.push([l,t,r,b]);
+ }
+ // 지시선은 60px(가장 먼 연결 거리)을 넘지 않는다.
+ for(const [,x1,y1,x2,y2] of html.matchAll(/<line class="map-leader" x1="([\d.]+)" y1="([\d.]+)" x2="([\d.]+)" y2="([\d.]+)"/g))assert.ok(Math.hypot(x2-x1,y2-y1)<=60.1);
+});
+
 test('고성군은 행정구역 원본을 유지하고 지도에서만 연안 바다를 제외한다',async()=>{
  const shape=JSON.parse(await readFile(new URL('./public/geo/K10.json',import.meta.url),'utf8'));
  const coast=shape.districts.find(d=>d.name==='고성군'),xy=projector(shape);

@@ -942,42 +942,79 @@ document.fonts?.addEventListener('loadingdone',()=>{
 });
 
 // 학교가 밀집한 곳에서도 가까운 점과 이름표만 검사하도록 화면을 가로 띠로 나눈다.
+// 예약한 상자마다 주인을 함께 적는다. add는 점·조작 버튼처럼 옮길 수 없는 상자(주인 없음)를,
+// hold는 자리를 옮길 수 있는 학교 이름표와 지시선(주인은 그 학교)을 예약한다.
 function labelSpace(width,height){
- const rows=new Map(),row=y=>Math.floor(y/24);
- function add(box){
+ const rows=new Map(),row=y=>Math.floor(y/24),none=[];
+ function hold(box,owner){
   for(let i=row(box[1]);i<=row(box[3]);i++){
-   if(!rows.has(i))rows.set(i,[]);
-   rows.get(i).push(box);
+   if(!rows.has(i))rows.set(i,{boxes:[],owners:[]});
+   const band=rows.get(i);
+   band.boxes.push(box);
+   band.owners.push(owner);
+  }
+ }
+ const add=box=>hold(box,null);
+ function remove(box){
+  for(let i=row(box[1]);i<=row(box[3]);i++){
+   const band=rows.get(i),at=band?band.boxes.lastIndexOf(box):-1;
+   if(at<0)continue;
+   band.boxes.splice(at,1);
+   band.owners.splice(at,1);
   }
  }
  function free([l,t,r,b],ignore){
   if(l<2||r>width-2||t<2||b>height-2)return false;
   for(let i=row(t);i<=row(b);i++){
-   for(const p of rows.get(i)||[])if(p!==ignore&&l<p[2]&&r>p[0]&&t<p[3]&&b>p[1])return false;
+   for(const p of rows.get(i)?.boxes||none)if(p!==ignore&&l<p[2]&&r>p[0]&&t<p[3]&&b>p[1])return false;
   }
   return true;
  }
- return {add,free};
+ // 상자를 막고 있는 주인들을 found에 더한다. 화면 밖이거나 주인 없는 상자와 겹쳐서 비울 수 없으면 false다.
+ function owners([l,t,r,b],ignore,found){
+  if(l<2||r>width-2||t<2||b>height-2)return false;
+  for(let i=row(t);i<=row(b);i++){
+   const band=rows.get(i);
+   if(!band)continue;
+   for(let k=0;k<band.boxes.length;k++){
+    const p=band.boxes[k];
+    if(p===ignore||!(l<p[2]&&r>p[0]&&t<p[3]&&b>p[1]))continue;
+    if(!band.owners[k])return false;
+    if(!found.includes(band.owners[k]))found.push(band.owners[k]);
+   }
+  }
+  return true;
+ }
+ return {add,hold,remove,free,owners};
 }
 
 const leaderAngles=[-90,90,0,180,-35,35,-145,145,-65,65,-115,115,-18,18,-162,162].map(d=>[Math.cos(d*Math.PI/180),Math.sin(d*Math.PI/180)]);
+// 이름이 빠진 학교에 자리를 만들어 주는 일은 화면을 한 번 그릴 때 이름표를 치워 보는 횟수와 살펴보는 학교 수를 이만큼으로 제한한다.
+// 지도를 끌거나 확대할 때마다 다시 배치하므로 한도가 없으면 학교가 많은 지역에서 움직임이 끊긴다.
+// 화면에 보이는 학교가 labelRoomSchools곳보다 많으면 그 비율만큼 횟수를 더 줄인다(학교가 많을수록 그리는 시간도 길어서).
+const labelRoomTries=100,labelRoomSchools=24;
 function placeMapLabels(space,schools,places){
- const names=[],leaders=[],pending=[];
- const box=(a,x,y)=>[x-a.w,y-a.h,x+a.w,y+a.h];
- function place(a,x,y){
-  space.add(box(a,x,y));
-  names.push(labelText(a,x-a.dx,y-a.dy));
+ const box=(a,x,y)=>[x-a.w,y-a.h,x+a.w,y+a.h],reach=[12,24,40,60];
+ // 학교마다 놓인 자리. 자리를 바꿀 때마다 이전 자리를 trail에 남겨 되돌릴 수 있게 한다.
+ const spots=new Map(),trail=[];
+ function assign(a,spot,keep=true){
+  const old=spots.get(a)||null;
+  if(old)for(const b of old.boxes)space.remove(b);
+  if(spot)for(const b of spot.boxes)space.hold(b,a);
+  if(spot)spots.set(a,spot);else spots.delete(a);
+  if(keep)trail.push([a,old]);
  }
- // 겹쳐서 벌린 학교가 옆자리를 못 쓰면 가까운 빈 곳에 먼저 연결한다.
- for(const a of schools){
+ function rewind(mark){
+  while(trail.length>mark){
+   const [a,old]=trail.pop();
+   assign(a,old,false);
+  }
+ }
+ // 후보 자리를 가까운 것부터 fn에 넘기고 fn이 받아들이면(true) 멈춘다: 점 바로 오른쪽·왼쪽, 그다음 지시선 끝(짧은 선부터 16방향).
+ function eachSpot(a,distances,fn){
   const gap=a.r+3+a.w;
-  if(space.free(box(a,a.x+gap,a.y)))place(a,a.x+gap,a.y);
-  else if(space.free(box(a,a.x-gap,a.y)))place(a,a.x-gap,a.y);
-  else if(!a.shifted||!connect(a,[12]))pending.push(a);
- }
- for(const a of pending)connect(a,a.shifted?[24,40,60]:[12,24,40,60]);
-
- function connect(a,distances){
+  if(fn({x:a.x+gap,y:a.y})||fn({x:a.x-gap,y:a.y}))return true;
+  if(!distances.length)return false;
   // 같은 부지에 있는 학교는 겹쳐 보이는 점의 바깥에서 지시선을 시작한다.
   let radius=a.r;
   for(const b of schools){
@@ -987,29 +1024,83 @@ function placeMapLabels(space,schools,places){
   }
   for(const dist of distances){
    for(const [u,v] of leaderAngles){
-    const sx=a.x+u*(radius+2),sy=a.y+v*(radius+2),ex=sx+u*dist,ey=sy+v*dist;
-    const vertical=Math.abs(u)<.1,x=vertical?ex:ex+Math.sign(u)*a.w,y=vertical?ey+Math.sign(v)*a.h:ey;
-    if(!space.free(box(a,x,y)))continue;
-    // 선의 흰 테두리까지 예약해 다음 글자나 다른 지시선이 가로지르지 않게 한다.
-    const line=[];
-    for(let i=0;i<=dist;i+=2){
-     const px=sx+u*i,py=sy+v*i,b=[px-1.6,py-1.6,px+1.6,py+1.6];
-     if(!space.free(b,a.dot))break;
-     line.push(b);
-    }
-    if(line.length!==dist/2+1)continue;
-    line.forEach(space.add);
-    const coords=`x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}"`;
-    leaders.push(`<line class="map-leader-halo" ${coords}/><line class="map-leader" ${coords}/>`);
-    place(a,x,y);
-    return true;
+    const sx=a.x+u*(radius+2),sy=a.y+v*(radius+2),ex=sx+u*dist,ey=sy+v*dist,vertical=Math.abs(u)<.1;
+    if(fn({x:vertical?ex:ex+Math.sign(u)*a.w,y:vertical?ey+Math.sign(v)*a.h:ey,sx,sy,ex,ey,u,v,dist}))return true;
    }
   }
+  return false;
+ }
+ // 자리가 차지할 상자(이름표와 지시선)를 test로 하나씩 확인하고, 모두 통과하면 그 상자들을 돌려준다.
+ // 지시선은 흰 테두리까지 예약해 다음 글자나 다른 지시선이 가로지르지 않게 한다. 자기 점에서 시작하므로 자기 점과는 겹쳐도 된다.
+ function claim(a,spot,test){
+  const boxes=[box(a,spot.x,spot.y)];
+  if(!test(boxes[0]))return null;
+  for(let i=0;i<=spot.dist;i+=2){
+   const px=spot.sx+spot.u*i,py=spot.sy+spot.v*i,b=[px-1.6,py-1.6,px+1.6,py+1.6];
+   if(!test(b,a.dot))return null;
+   boxes.push(b);
+  }
+  return boxes;
+ }
+ // 비어 있는 첫 후보 자리에 놓는다.
+ function seat(a,distances){
+  return eachSpot(a,distances,spot=>{
+   const boxes=claim(a,spot,space.free);
+   if(boxes)assign(a,{...spot,boxes});
+   return !!boxes;
+  });
+ }
+ // 빈자리가 없는 학교는 후보 자리를 막고 있는 이름표(두 곳까지)를 치우고 그 자리에 놓은 뒤, 치운 학교를 다른 빈자리로 옮긴다.
+ // 옮길 빈자리가 없으면 그 학교에도 같은 방법으로 자리를 만들어 준다(depth 단계까지). 이번에 자리를 정한 학교(fixed)는 다시 치우지 않는다.
+ // 치운 학교 가운데 하나라도 다시 놓지 못하면 모두 되돌리므로 이미 붙은 이름은 사라지지 않는다.
+ const limit=Math.round(labelRoomTries*Math.min(1,labelRoomSchools/schools.length));
+ let tries=0;
+ function makeRoom(a,depth,fixed){
+  return eachSpot(a,reach,spot=>{
+   if(tries>=limit)return false;
+   const found=[];
+   const boxes=claim(a,spot,(b,ignore)=>space.owners(b,ignore,found)&&found.length<3&&!found.some(s=>fixed.has(s)));
+   if(!boxes)return false;
+   if(found.length)tries++;
+   const mark=trail.length,held=new Set(fixed).add(a);
+   for(const b of found)assign(b,null);
+   assign(a,{...spot,boxes});
+   if(found.every(b=>(seat(b,reach)||depth>1&&makeRoom(b,depth-1,held))&&held.add(b)))return true;
+   rewind(mark);
+   return false;
+  });
+ }
+ // 학생 수가 많은 학교부터 놓는다. 겹쳐서 벌린 학교가 옆자리를 못 쓰면 가까운 빈 곳에 먼저 연결한다.
+ const pending=[],missed=[];
+ for(const a of schools)if(!seat(a,a.shifted?[12]:[]))pending.push(a);
+ for(const a of pending)if(!seat(a,reach))missed.push(a);
+ // 그래도 이름이 빠진 학교는 큰 학교부터 자리를 만들어 본다. 먼저 치운 이름표를 빈자리로만 옮겨 보고(1단계),
+ // 그래도 남은 학교는 치운 이름표에도 자리를 만들어 주며 다시 해 본다(2단계).
+ for(const depth of [1,2]){
+  for(const a of missed.slice(0,labelRoomSchools)){
+   if(tries>=limit)break;
+   if(!spots.has(a))makeRoom(a,depth,new Set());
+  }
+ }
+ const leaders=[],names=[];
+ for(const a of schools){
+  const spot=spots.get(a);
+  if(!spot)continue;
+  if(spot.dist){
+   const coords=`x1="${spot.sx.toFixed(1)}" y1="${spot.sy.toFixed(1)}" x2="${spot.ex.toFixed(1)}" y2="${spot.ey.toFixed(1)}"`;
+   leaders.push(`<line class="map-leader-halo" ${coords}/><line class="map-leader" ${coords}/>`);
+  }
+  names.push(labelText(a,spot.x-a.dx,spot.y-a.dy));
  }
  // 학교 이름을 우선하고 읍면과 인접 지역 이름은 빈 곳에만 둔다.
  for(const a of places){
   for(const [dx,dy] of [[0,0],[0,-20],[0,20],[-32,0],[32,0],[0,-38],[0,38]]){
-   if(space.free(box(a,a.x+dx,a.y+dy))){place(a,a.x+dx,a.y+dy);break;}
+   const b=box(a,a.x+dx,a.y+dy);
+   if(space.free(b)){
+    space.add(b);
+    names.push(labelText(a,a.x+dx-a.dx,a.y+dy-a.dy));
+    break;
+   }
   }
  }
  return leaders.join('')+names.join('');
