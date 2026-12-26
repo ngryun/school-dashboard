@@ -767,7 +767,22 @@ function mapFrame(focus){
 }
 // 한눈에 보기의 작은 학교 지도: 시·군·구 경계(한 가지 회색)와 학교급 점만 그린다. 확대·이름표는 학교 지도 화면에 맡기고,
 // 시·군·구를 누르면 그 지역으로 좁히고 점을 누르면 학교 정보를 연다. 점 크기는 기준 폭 miniPx에 맞춰 지도 단위로 바꾼다.
-const miniPx=380;
+const miniPx=380,miniShift=16;
+// 해안에 모인 점을 벌리다 중심이 바다로 넘어가면 원래 좌표 근처의 빈 육지를 먼저 찾는다.
+function keepMiniDotsOnLand(dots,inside){
+ school:for(const a of dots){
+  if((a.x===a.ox&&a.y===a.oy)||inside(a.x,a.y)||!inside(a.ox,a.oy))continue;
+  for(let dist=2;dist<=miniShift;dist+=2){
+   for(let i=0;i<16;i++){
+    const angle=i*Math.PI/8,x=a.ox+dist*Math.cos(angle),y=a.oy+dist*Math.sin(angle);
+    if(dots.some(b=>b!==a&&(b.x-x)**2+(b.y-y)**2<(a.px+b.px+1)**2))continue;
+    if(inside(x,y)){a.x=x;a.y=y;continue school;}
+   }
+  }
+  // 좁은 섬처럼 빈자리가 없으면 점 아래에 원래 위치로 이어지는 선을 남긴다.
+  a.link=Math.hypot(a.x-a.ox,a.y-a.oy)>a.px+1;
+ }
+}
 function miniMapCard(items,span){
  if(state.demo||!items.length)return '';
  if(mapData?.office!==state.loadedOffice){loadMap();return chartCard({title:'학교 지도',body:chartEmpty(mapError||'지도를 준비하고 있습니다.','pin'),span});}
@@ -775,13 +790,27 @@ function miniMapCard(items,span){
  const areas=shape.districts.map(d=>`<path class="map-area ${d.name===focus?'q-focus':'q-flat'}${focus&&d.name!==focus?' is-dim':''}" d="${displayPath(d)}" data-mini-district="${esc(d.name)}"><title>${esc(d.name)}</title></path>`).join('');
  const outline=focus?`<path class="map-focus" d="${displayPath(shape.districts.find(d=>d.name===focus))}"/>`:'';
  const insets=focus?'':(shape.boxes||[]).map(b=>`<g class="map-inset"><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="${f(4*u)}"/></g>`).join('');
- const maxS=Math.max(1,...items.map(s=>studentsOf(s)||0)),k=focus?.8:.55,dots=[];let missing=0;
- for(const s of items){const p=mapPoint(s);if(p)dots.push({s,p,px:dotPx(studentsOf(s),maxS)*k});else missing++;}
+ const maxS=Math.max(1,...items.map(s=>studentsOf(s)||0)),dots=[];let missing=0;
+ for(const s of items){
+  const p=mapPoint(s);
+  if(!p){missing++;continue;}
+  dots.push({s,x:(p[0]-vx)/u,y:(p[1]-vy)/u,px:dotPx(studentsOf(s),maxS)});
+ }
+ // 학교 수의 제곱근에 반비례해 반지름을 줄이면 점들이 차지하는 총면적을 제한할 수 있다.
+ const k=Math.min(focus?.7:.55,Math.max(.2,4/Math.sqrt(dots.length||1)));
+ for(const d of dots){d.px=Math.max(1,d.px*k);d.r=d.px+1.8*k;}
  dots.sort((a,b)=>b.px-a.px);
- const marks=dots.map(({s,p,px})=>`<circle class="map-dot ${color(s.SCHUL_KND_SC_NM)}${studentsOf(s)==null?' is-na':''}" cx="${f(p[0])}" cy="${f(p[1])}" r="${f(px*u)}" data-mini-school="${esc(s.SD_SCHUL_CODE)}"><title>${esc(s.SCHUL_NM)} · 학생 ${fmt(studentsOf(s))}명</title></circle>`).join('');
+ spreadMapDots(dots,true);
+ const land=focus&&shape.districts.find(d=>d.name===focus)?.land;
+ if(land&&window.Path2D){
+  const ctx=document.createElement('canvas').getContext('2d'),path=new Path2D(land);
+  if(ctx)keepMiniDotsOnLand(dots,(x,y)=>ctx.isPointInPath(path,vx+x*u,vy+y*u,'evenodd'));
+ }
+ const links=dots.filter(d=>d.link).map(({x,y,ox,oy})=>`<path class="mini-link" d="M${f(vx+ox*u)},${f(vy+oy*u)}L${f(vx+x*u)},${f(vy+y*u)}"/>`).join('');
+ const marks=links+dots.map(({s,x,y,px})=>`<circle class="map-dot ${color(s.SCHUL_KND_SC_NM)}${studentsOf(s)==null?' is-na':''}" cx="${f(vx+x*u)}" cy="${f(vy+y*u)}" r="${f(px*u)}" data-mini-school="${esc(s.SD_SCHUL_CODE)}"><title>${esc(s.SCHUL_NM)} · 학생 ${fmt(studentsOf(s))}명</title></circle>`).join('');
  const scope=focus||'전체 지역';
  const body=`<div class="map-wrap mini-map"><svg class="map-svg" viewBox="${f(vx)} ${f(vy)} ${f(vw)} ${f(vh)}" role="img" aria-label="${esc(scope+' 학교 위치: '+fmt(dots.length)+'개교')}">${areas}${coastLayers(shape,'mini-coast',reliefMark())}${insets}${outline}${marks}</svg></div><div class="mini-foot">${kindLegendFor(dots.map(d=>color(d.s.SCHUL_KND_SC_NM)))}${reliefToggle()}</div>`;
- const note=`점 크기는 학생 수입니다.${missing&&!alrimiAllBusy?` 위치 미확인 ${fmt(missing)}개교.`:''} 시·군·구를 누르면 그 지역${focus?'으로 옮기고':'으로 좁히고'}, 확대·학교 이름은 <button type="button" class="link-button" data-view="map">학교 지도</button>에서 봅니다.${coastCredit(shape)}`;
+ const note=`점 크기는 학생 수를 나타내며, 겹치는 점은 조금씩 벌려 표시합니다.${missing&&!alrimiAllBusy?` 위치 미확인 ${fmt(missing)}개교.`:''} 시·군·구를 누르면 그 지역${focus?'으로 옮기고':'으로 좁히고'}, 확대·학교 이름은 <button type="button" class="link-button" data-view="map">학교 지도</button>에서 봅니다.${coastCredit(shape)}`;
  return chartCard({title:'학교 지도',caption:`${scope} · ${fmt(dots.length)}개교`,body,note,span});
 }
 function mapRows(){const groups=new Map();for(const s of state.allSchools){const d=districtOf(s);if(!groups.has(d))groups.set(d,[]);groups.get(d).push(s);}return [...groups].map(([name,list])=>({name,list,a:agg(list,true)}));}
@@ -873,9 +902,8 @@ function applyMapView(svg){
  wrap.classList.toggle('is-zoomed',zoomed);btn('in').disabled=v.w<=mapMinW()*1.01;btn('out').disabled=!zoomed;btn('reset').disabled=!zoomed;
  drawMapLabels(svg,wrap.querySelector('.map-overlay'),v.w<=v.base.w/3,dots);
 }
-// 이름을 표시하는 지도에서만 겹친 학교 점을 화면 px 단위로 벌린다.
-// r은 원의 반지름에 여백 1.5px을 더한 값이다. 밀집 지역에서도 원래 위치 근처에 둔다.
-function spreadMapDots(dots){
+// 학교 지도와 한눈에 보기의 작은 지도에서 겹친 점을 벌린다. r은 점 반지름과 여백의 합이다.
+function spreadMapDots(dots,mini=false){
  const sorted=[...dots].sort((a,b)=>a.x-b.x||a.y-b.y);
  const maxR=Math.max(0,...dots.map(d=>d.r));
  for(const d of dots){d.ox=d.x;d.oy=d.y;}
@@ -890,29 +918,31 @@ function spreadMapDots(dots){
   i=j;
  }
  function move(d,dx,dy){
-  const x=d.x+dx-d.ox,y=d.y+dy-d.oy,k=Math.min(1,(d.r+2)/Math.hypot(x,y));
+  const x=d.x+dx-d.ox,y=d.y+dy-d.oy,k=Math.min(1,(mini?miniShift:d.r+2)/Math.hypot(x,y));
   d.x=d.ox+x*k;d.y=d.oy+y*k;
  }
- // 이동 한계까지 고려해도 서로 닿을 수 없는 점은 건너뛴다.
- const pairs=[];
- for(let i=0;i<sorted.length;i++){
-  const a=sorted[i];
-  for(let j=i+1;j<sorted.length;j++){
-   const b=sorted[j];
-   if(b.ox-a.ox>2*(a.r+maxR)+4)break;
-   if(Math.hypot(b.ox-a.ox,b.oy-a.oy)<=2*(a.r+b.r)+4)pairs.push([a,b]);
-  }
- }
- for(let pass=0;pass<10;pass++){
-  let moved=false;
-  for(const [a,b] of pairs){
-   const dx=b.x-a.x,dy=b.y-a.y,dist=Math.hypot(dx,dy),sum=a.r+b.r;
-   if(dist>=sum-.05)continue;
-   const gap=1-dist/sum,x=dist?gap*dx/dist:0,y=dist?gap*dy/dist:1;
-   move(a,-x*a.r,-y*a.r);move(b,x*b.r,y*b.r);
-   moved=true;
+ // 작은 지도는 수천 개 점이 한꺼번에 모일 수 있어 매번 현재 위치에서 가까운 점만 비교한다.
+ for(let pass=0;pass<(mini?40:10);pass++){
+  let moved=false,overlap=false;
+  if(mini)sorted.sort((a,b)=>a.x-b.x);
+  for(let i=0;i<sorted.length;i++){
+   const a=sorted[i];
+   for(let j=i+1;j<sorted.length;j++){
+    const b=sorted[j],dx=b.x-a.x,dy=b.y-a.y,sum=a.r+b.r;
+    if(mini?dx>a.r+maxR:b.ox-a.ox>2*(a.r+maxR)+4)break;
+    const d2=dx*dx+dy*dy;
+    if(d2>=(sum-.05)**2)continue;
+    const dist=Math.sqrt(d2),gap=1-dist/sum,x=dist?gap*dx/dist:0,y=dist?gap*dy/dist:1;
+    if(mini&&dist<a.px+b.px)overlap=true;
+    move(a,-x*a.r,-y*a.r);move(b,x*b.r,y*b.r);
+    moved=true;
+   }
   }
   if(!moved)break;
+  // 작은 지도에서 10회 조정 후에도 점 자체가 겹치면 더 멀리 옮기는 대신 같은 비율로 줄인다.
+  if(overlap&&pass%10===9){
+   for(const d of dots){d.px=Math.max(.85,d.px*.85);d.r=Math.max(d.px+.25,d.r*.85);}
+  }
  }
 }
 // 글꼴과 자간이 반영된 SVG 경계를 한꺼번에 재고, 확대·이동 중에는 같은 측정값을 다시 쓴다.

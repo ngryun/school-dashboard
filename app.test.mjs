@@ -237,6 +237,61 @@ test('지형 음영은 기본으로 끄고 직접 켠 경우에만 복원한다'
  assert.equal(app(undefined,()=>{throw Error('저장소 사용 불가');}).state.mapRelief,false);
 });
 
+test('한눈에 보기의 전체·지역 지도에서 학교 점을 벌려도 학교 코드와 원래 좌표를 유지한다',async()=>{
+ const a=app();
+ const geo=async name=>JSON.parse(await readFile(new URL('./public/geo/'+name+'.json',import.meta.url),'utf8'));
+ const shape=await geo('K10'),points=await geo('schools-51');
+ const land=ringsOf(shape.districts.find(d=>d.name==='고성군').land);
+ const schools=[['간성초등학교','S100000718',272],['고성중학교','S100000715',238],['고성고등학교','S100000376',218],['대진중학교','S100000716',18],['대진고등학교','S100000390',17]];
+ Object.assign(a.context,{shape,points,schools});
+ a.context.window.Path2D=a.context.Path2D=class {constructor(d){this.rings=ringsOf(d);}};
+ a.context.document.createElement=()=>({getContext:()=>({isPointInPath:(path,x,y)=>inside(path.rings,[x,y])})});
+ a.run(`state.loadedOffice='K10';
+  mapData={office:'K10',shape,points,boxes:new Map(shape.districts.map(d=>[d.name,pathBox(displayPath(d))]))};
+  state.schools=schools.map(([name,code,students],i)=>{
+   alrimiStats.set(String(i),{students,code});
+   return {...school,SCHUL_NM:name,SD_SCHUL_CODE:String(i)};
+  });`);
+ const original=a.run('state.schools.map(mapPoint)');
+ for(const district of ['고성군','']){
+  a.state.loadedDistrict=district;
+  const html=a.run('miniMapCard(state.schools,4)');
+  const dots=Array.from(html.matchAll(/cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)" data-mini-school="(\d+)"><title>(\S+)/g),([,x,y,r,id,name])=>({x:+x,y:+y,r:+r,id:+id,name}));
+  assert.deepEqual(dots.map(d=>d.id).sort(),[0,1,2,3,4]);
+  for(const [i,d] of dots.entries()){
+   assert.equal(d.name,schools[d.id][0]);
+   if(district)assert.ok(inside(land,[d.x,d.y]));
+   for(const b of dots.slice(i+1))assert.ok(Math.hypot(d.x-b.x,d.y-b.y)>d.r+b.r);
+  }
+  assert.equal(a.run('miniMapCard(state.schools,4)'),html);
+ }
+ assert.deepEqual(a.run('state.schools.map(mapPoint)'),original);
+});
+
+test('작은 지도에서 학교가 밀집하면 이동 거리를 제한하고 점 크기를 함께 조정한다',()=>{
+ const a=app();
+ const dots=Array.from({length:36},(_,i)=>({x:190+i%6,y:170+Math.floor(i/6),px:3,r:3.75}));
+ a.context.dots=dots;
+ a.run('spreadMapDots(dots,true)');
+ assert.ok(dots[0].px>0&&dots[0].px<3);
+ for(const [i,d] of dots.entries()){
+  assert.equal(d.px,dots[0].px);
+  assert.ok(Math.hypot(d.x-d.ox,d.y-d.oy)<=16.01);
+  for(const b of dots.slice(i+1))assert.ok(Math.hypot(d.x-b.x,d.y-b.y)>d.px+b.px);
+ }
+});
+
+test('작은 지도에서 섬에 빈자리가 없을 때만 원래 위치로 선을 잇는다',()=>{
+ const a=app();
+ const dot={x:18,y:10,ox:10,oy:10,px:3};
+ a.context.dot=dot;
+ a.run('keepMiniDotsOnLand([dot],(x,y)=>x<=10)');
+ assert.ok(dot.x<=10&&!dot.link);
+ Object.assign(dot,{x:18,y:10});
+ a.run('keepMiniDotsOnLand([dot],(x,y)=>x===10&&y===10)');
+ assert.ok(dot.link);
+});
+
 test('고성중·고성고와 이웃한 간성초는 화면 폭이 달라도 각 학교 점이 따로 보인다',()=>{
  const a=app();
  // 고성군 지도에 투영한 학교 위치와 학생 수에 따른 점 반지름(여백 포함).

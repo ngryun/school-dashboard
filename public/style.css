@@ -796,6 +796,9 @@ dialog table{min-width:480px}
 /* 한눈에 보기의 작은 지도: 카드가 한 줄을 다 차지하는 좁은 화면에서도 너무 커지지 않게 높이를 묶는다. */
 .mini-map{margin:0}
 .mini-map .map-svg{max-height:340px}
+.mini-link{stroke:var(--muted);stroke-width:.8px;vector-effect:non-scaling-stroke;pointer-events:none}
+.mini-map .map-dot{paint-order:stroke}
+.mini-map .map-dot:not(:hover){stroke-width:.7px}
 
 
 /* ===== 반응형 ===== */
